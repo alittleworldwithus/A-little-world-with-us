@@ -50,22 +50,22 @@ export default function PhotoMediaCalendar({
 
       const collected: CalendarPhotoItem[] = []
 
-      // 1. Fetch from memories
+      // 1. Fetch from memories (schema: image_url, title — no media_url/caption columns)
       const { data: memoryRows } = await supabase
         .from('memories')
-        .select('id, date, media_url, caption, title')
+        .select('id, date, image_url, title')
         .eq('couple_id', coupleId)
         .gte('date', startIso)
         .lte('date', endIso)
 
       if (memoryRows) {
         for (const m of memoryRows) {
-          if (m.media_url) {
+          if (m.image_url) {
             collected.push({
               id: m.id,
-              url: m.media_url,
+              url: m.image_url,
               date: String(m.date).slice(0, 10),
-              caption: m.caption || m.title || undefined,
+              caption: m.title || undefined,
               source: 'memory',
             })
           }

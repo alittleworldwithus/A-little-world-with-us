@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
+import type { NextRequest } from 'next/server'
 
 const { getUser, checkRateLimit, isSameOriginRequest } = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -32,7 +33,7 @@ function request(body: unknown) {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
-  }) as unknown as import('next/server').NextRequest
+  }) as unknown as NextRequest
 }
 
 describe('POST /api/auth/pin', () => {

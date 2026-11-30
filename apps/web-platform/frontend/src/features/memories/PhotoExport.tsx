@@ -1,5 +1,4 @@
 'use client'
-/* eslint-disable @next/next/no-img-element -- Canvas export must read the original user-selected URL. */
 
 import { useState } from 'react'
 import Image from 'next/image'

@@ -3,7 +3,6 @@
 import React, { useState } from 'react'
 import {
   Activity,
-  Gauge,
   KeyRound,
   Copy,
   Check,
@@ -13,9 +12,6 @@ import {
   RefreshCw,
   TrendingUp,
   Zap,
-  Heart,
-  Brain,
-  Layers,
 } from 'lucide-react'
 
 interface ApiCredential {

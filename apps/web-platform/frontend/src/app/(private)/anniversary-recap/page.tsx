@@ -2,8 +2,8 @@
 
 import React, { useState } from 'react';
 import { 
-  Film, Heart, Sparkles, MapPin, Calendar, Music, 
-  Send, Compass, Download, Share2, Play, Pause, Camera, RefreshCw
+  Film, Heart, Sparkles, MapPin, Calendar,
+  Play, Pause, Camera, RefreshCw
 } from 'lucide-react';
 
 interface MemoryClip {
@@ -27,10 +27,9 @@ export default function AnniversaryRecapPage() {
   const [activeTab, setActiveTab] = useState<'recap' | 'dates' | 'pinmap'>('recap');
 
   // Recap Montage State
-  const [anniversaryDays, setAnniversaryDays] = useState(1248);
+  const anniversaryDays = 1248;
   const [soundtrack, setSoundtrack] = useState('acoustic');
   const [colorMood, setColorMood] = useState('golden');
-  const [aspectRatio, setAspectRatio] = useState<'9:16' | '16:9'>('9:16');
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
 
@@ -54,7 +53,7 @@ export default function AnniversaryRecapPage() {
   });
 
   // Travel Pin-Map State
-  const [pins, setPins] = useState<TravelPin[]>([
+  const pins: TravelPin[] = [
     {
       id: 'pin-1',
       place: 'Inle Lake Floating Gardens',
@@ -84,7 +83,7 @@ export default function AnniversaryRecapPage() {
       story: 'Target dream anniversary trip to see the vibrant autumn maple leaves in Arashiyama.',
       isBucketList: true,
     }
-  ]);
+  ];
 
   const handleGenerateDateIdea = () => {
     if (dateMood === 'adventure') {

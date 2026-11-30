@@ -25,7 +25,7 @@ export default function OurStoryContent() {
       .then((status) => setCoupleId(status.couple?.id ?? null))
       .catch((loadError) => setError(loadError instanceof Error ? loadError.message : t('OurStory.loadError')))
       .finally(() => setLoading(false))
-  }, [])
+  }, [t])
 
   return (
     <motion.main

@@ -120,7 +120,7 @@ export default function NotificationSettingsPage() {
         </div>
 
         <div className="space-y-3">
-          {toggleItems.map(({ key, label, description, icon: Icon }) => (
+          {toggleItems.map(({ key, icon: Icon }) => (
             <div
               key={key}
               className="flex items-center justify-between gap-4 rounded-card border border-border bg-card p-4"
@@ -152,7 +152,7 @@ export default function NotificationSettingsPage() {
       <div className="rounded-modal border border-border bg-card p-5">
         <h2 className="mb-4 text-xl font-semibold text-text-1">{t('Notifications.safety')}</h2>
         <div className="space-y-3">
-          {safetyToggleItems.map(({ key, label, description }) => (
+          {safetyToggleItems.map(({ key }) => (
             <div key={key} className="flex items-center justify-between gap-4 rounded-[22px] border border-border bg-card p-4">
               <div>
                 <p className="font-medium text-text-1">{t(`Notifications.safetyChannels.${key}`)}</p>

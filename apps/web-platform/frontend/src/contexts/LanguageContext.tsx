@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState, useEffect, type ReactNode } from 'react'
 import en from '@/i18n/locales/en.json'
 import my from '@/i18n/locales/my.json'
 
@@ -48,15 +48,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const setLanguage = (lang: Language) => {
+  const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang)
     if (typeof window !== 'undefined') {
       localStorage.setItem('a-little-world-with-us-lang', lang)
       localStorage.setItem('a-little-world-with-us-locale', lang)
     }
-  }
+  }, [])
 
-  const t = (key: string): string => {
+  const t = useCallback((key: string): string => {
     const keys = key.split('.')
     let value: string | TranslationTree | undefined = language === 'en' ? en : my
 
@@ -65,10 +65,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     }
 
     return typeof value === 'string' ? value : key
-  }
+  }, [language])
+
+  const value = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t])
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider value={value}>
       {children}
     </LanguageContext.Provider>
   )

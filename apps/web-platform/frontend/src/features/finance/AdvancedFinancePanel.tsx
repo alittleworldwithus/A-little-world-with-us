@@ -1,6 +1,6 @@
 'use client'
 
-import { Flame, Plus, Trash2, CheckCircle2 } from 'lucide-react'
+import { Flame, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import LoveStreakBadge from '@/components/shared/LoveStreakBadge'

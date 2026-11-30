@@ -25,7 +25,7 @@ export default function AIChatWidget() {
 
       const data = await response.json()
       setMessages(prev => [...prev, { role: 'assistant', content: data.response }])
-    } catch (error) {
+    } catch {
       setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I encountered an error.' }])
     } finally {
       setIsLoading(false)

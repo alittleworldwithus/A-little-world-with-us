@@ -298,7 +298,7 @@ export default function PlansPage() {
       active = false
       supabase.removeChannel(channel)
     }
-  }, [])
+  }, [t])
 
   const progress = useMemo(() => {
     const totalTasks = plans.reduce((sum, plan) => sum + plan.items.length, 0)

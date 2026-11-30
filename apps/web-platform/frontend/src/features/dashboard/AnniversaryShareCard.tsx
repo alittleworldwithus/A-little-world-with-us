@@ -98,7 +98,7 @@ export default function AnniversaryShareCard() {
       link.download = 'our-anniversary.png'
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (error) {
+    } catch {
       window.alert(t('dashboard.shareCard.createFailed'))
     } finally {
       setBusy(false)

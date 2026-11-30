@@ -67,7 +67,7 @@ export default function HealthProfileWidget() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     void loadProfiles()

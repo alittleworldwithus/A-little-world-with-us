@@ -389,7 +389,7 @@ function VaultPageContent() {
     return () => {
       active = false
     }
-  }, [router])
+  }, [router, t])
 
   useEffect(() => {
     let active = true
@@ -405,7 +405,7 @@ function VaultPageContent() {
     return () => {
       active = false
     }
-  }, [isPasswordVaultUnlocked])
+  }, [isPasswordVaultUnlocked, t])
 
   const fetchLetters = async () => {
     if (!coupleId) {

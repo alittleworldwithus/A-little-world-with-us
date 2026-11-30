@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Download, HeartPulse, Plus, RefreshCw, Upload } from 'lucide-react'
 import PasswordCard from './PasswordCard'
 import PasswordForm from './PasswordForm'
@@ -21,8 +21,8 @@ export default function PasswordList({ masterKey }: PasswordListProps) {
   const [healthOpen, setHealthOpen] = useState(false)
   const [highlighted, setHighlighted] = useState<string[]>([])
   const [transferStatus, setTransferStatus] = useState('')
-  const load = async () => { try { setCredentials(await getCredentials()); setError('') } catch (cause) { setError(cause instanceof Error ? cause.message : t('Vault.unableLoadPasswords')) } }
-  useEffect(() => { void load() }, [])
+  const load = useCallback(async () => { try { setCredentials(await getCredentials()); setError('') } catch (cause) { setError(cause instanceof Error ? cause.message : t('Vault.unableLoadPasswords')) } }, [t])
+  useEffect(() => { void load() }, [load])
   const remove = async (id: string) => { if (!window.confirm(t('Vault.deletePasswordConfirm'))) return; await deleteCredential(id); await load() }
   const download = async () => {
     const content = await exportVault(masterKey, credentials)

@@ -35,12 +35,12 @@ export async function sendTelegramMessage(
   const effectiveTopic = options?.topicId ?? defaultTopic
 
   if (!token || !effectiveChatId) {
-    console.info('[Telegram:OurWorld:DryRun] message suppressed; bot configuration is incomplete.')
+    console.warn('[Telegram:OurWorld:DryRun] message suppressed; bot configuration is incomplete.')
     return null
   }
 
   if (!enabled) {
-    console.debug('[Telegram:OurWorld:Disabled] message suppressed; integration is disabled.')
+    console.warn('[Telegram:OurWorld:Disabled] message suppressed; integration is disabled.')
     return null
   }
 

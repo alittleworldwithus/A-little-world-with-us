@@ -21,6 +21,27 @@ import {
   Trash2,
 } from 'lucide-react';
 
+export interface WorkflowNodeConfig {
+  cron?: string;
+  timezone?: string;
+  target?: string;
+  model?: string;
+  prompt?: string;
+  tone?: string;
+  monitorCycle?: boolean;
+  remindWaterIntake?: string;
+  reminderTone?: string;
+  threshold?: string;
+  alertOnOverspend?: boolean;
+  destination?: string;
+  batchNotifications?: boolean;
+  budgetLevel?: string;
+  city?: string;
+  preAlertDays?: number;
+  time?: string;
+  [key: string]: string | number | boolean | undefined;
+}
+
 export interface WorkflowNode {
   id: string;
   title: string;
@@ -30,7 +51,7 @@ export interface WorkflowNode {
   x: number;
   y: number;
   status: 'idle' | 'running' | 'success' | 'error';
-  config: Record<string, any>;
+  config: WorkflowNodeConfig;
   icon: string;
 }
 

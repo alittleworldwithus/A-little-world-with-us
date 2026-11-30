@@ -1,5 +1,4 @@
 'use client'
-/* eslint-disable @next/next/no-img-element -- Giphy serves dynamic remote GIF URLs that are not part of Next image domains. */
 
 import { useState, useEffect, useCallback } from 'react'
 import Image from 'next/image'

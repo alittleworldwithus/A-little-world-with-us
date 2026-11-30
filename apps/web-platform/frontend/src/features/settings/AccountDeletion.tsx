@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { Button } from '@/components/shared/UI'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -17,7 +17,7 @@ export default function AccountDeletion() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       setLoading(true)
       setError('')
@@ -29,11 +29,11 @@ export default function AccountDeletion() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [t])
 
   useEffect(() => {
     void load()
-  }, [])
+  }, [load])
 
   const requestDeletion = async () => {
     if (busy) return

@@ -35,16 +35,16 @@ function authorizeGatewayRequest(req: Request): NextResponse | null {
 export async function GET(req: Request) {
   const denied = authorizeGatewayRequest(req)
   if (denied) return denied
-  return handleDailyQuestion(req)
+  return handleDailyQuestion()
 }
 
 export async function POST(req: Request) {
   const denied = authorizeGatewayRequest(req)
   if (denied) return denied
-  return handleDailyQuestion(req)
+  return handleDailyQuestion()
 }
 
-async function handleDailyQuestion(req: Request) {
+async function handleDailyQuestion() {
   try {
     // Calculate day of year to deterministically rotate questions
     const now = new Date()

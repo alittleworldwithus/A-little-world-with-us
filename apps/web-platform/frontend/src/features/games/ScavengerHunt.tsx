@@ -9,14 +9,14 @@ export default function ScavengerHunt({ totalClues = 3 }: { totalClues?: number 
     try {
       const raw = localStorage.getItem('scavenger-found')
       return raw ? JSON.parse(raw) : []
-    } catch (e) {
+    } catch {
       return []
     }
   })
   const [unlocked, setUnlocked] = useState(() => {
     try {
       return localStorage.getItem('scavenger-unlocked') === '1'
-    } catch (e) {
+    } catch {
       return false
     }
   })
@@ -30,11 +30,11 @@ export default function ScavengerHunt({ totalClues = 3 }: { totalClues?: number 
         const next = [...prev, id]
         try {
           localStorage.setItem('scavenger-found', JSON.stringify(next))
-        } catch (err) {}
+        } catch {}
         if (next.length >= totalClues) {
           try {
             localStorage.setItem('scavenger-unlocked', '1')
-          } catch (err) {}
+          } catch {}
           setUnlocked(true)
         }
         return next

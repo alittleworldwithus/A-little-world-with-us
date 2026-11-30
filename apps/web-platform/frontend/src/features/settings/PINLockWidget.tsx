@@ -49,7 +49,7 @@ export default function PINLockWidget({
       }
     }
     void loadStatus()
-  }, [])
+  }, [t])
 
   const openModal = () => {
     setError('')

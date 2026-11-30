@@ -2,7 +2,6 @@
 
 import { Download, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useLanguage } from '@/contexts/LanguageContext'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -10,7 +9,6 @@ type BeforeInstallPromptEvent = Event & {
 }
 
 export default function PWAInstall() {
-  const { t } = useLanguage()
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [isInstalled, setIsInstalled] = useState(false)
 

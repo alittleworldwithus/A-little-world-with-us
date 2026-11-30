@@ -216,7 +216,7 @@ export async function POST(req: Request) {
 
       const command = getCommand(text)
       if (command.startsWith('/')) {
-        console.info('[Telegram:OurWorld:Webhook] command received', {
+        console.warn('[Telegram:OurWorld:Webhook] command received', {
           command,
           chatType: message.chat?.type ?? 'unknown',
           topicId: topicId ?? null,

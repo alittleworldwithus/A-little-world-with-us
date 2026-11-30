@@ -24,7 +24,7 @@ vi.mock('@/lib/rate-limit', () => ({ checkRateLimit }))
 
 import { POST } from './route'
 
-function memoryQuery(memory: any) {
+function memoryQuery(memory: Record<string, unknown> | null) {
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),

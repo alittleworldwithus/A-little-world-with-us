@@ -1194,7 +1194,7 @@ function JournalEntryModal({
         <div>
           <p className="mb-2 text-xs font-semibold text-text-2">{t('Memories.feelingToday')}</p>
           <div className="flex flex-wrap gap-2">
-            {JOURNAL_MOODS.map(({ id, label, Icon }) => {
+            {JOURNAL_MOODS.map(({ id, Icon }) => {
               const selected = mood === id
               return (
                 <button

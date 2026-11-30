@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Clock3, Plus, Sparkles } from 'lucide-react'
 import { AnimatedIcon } from '@/components/ui/animated-icon'
 import { registerBrowserPushSubscription } from '@/lib/notifications'
@@ -30,7 +30,7 @@ export default function RemindersPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const loadReminders = async (activeCoupleId: string) => {
+  const loadReminders = useCallback(async (activeCoupleId: string) => {
     setIsLoading(true)
     setErrorMessage(null)
     const { data, error } = await supabase
@@ -56,7 +56,7 @@ export default function RemindersPage() {
         enabled: item.active,
       }))
     )
-  }
+  }, [isMm])
 
   useEffect(() => {
     if (!coupleId) return
@@ -78,8 +78,7 @@ export default function RemindersPage() {
     return () => {
       void supabase.removeChannel(channel)
     }
-  // The loader is intentionally kept local to the page; coupleId is the subscription boundary.
-  }, [coupleId])
+  }, [coupleId, loadReminders])
 
   useEffect(() => {
     void Promise.all([getCurrentUserId(), getCoupleStatus()]).then(([id, status]) => {
@@ -88,7 +87,7 @@ export default function RemindersPage() {
       setCoupleId(activeCoupleId)
       if (activeCoupleId) void loadReminders(activeCoupleId)
     })
-  }, [])
+  }, [loadReminders])
 
   const handleToggle = async (reminder: Reminder) => {
     setErrorMessage(null)

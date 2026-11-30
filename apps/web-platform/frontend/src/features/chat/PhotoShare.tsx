@@ -1,5 +1,4 @@
 'use client'
-/* eslint-disable @next/next/no-img-element -- This component displays local file previews before upload. */
 
 import { useState, useRef } from 'react'
 import Image from 'next/image'

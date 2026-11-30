@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { motion } from 'framer-motion'
 import { Heart, Users, Clock, CheckCircle2, XCircle } from 'lucide-react'
@@ -20,17 +20,13 @@ type CoupleInfo = {
 }
 
 export default function CoupleLinkStatusPage() {
-  const { language, t } = useLanguage()
+  const { t } = useLanguage()
   const [coupleInfo, setCoupleInfo] = useState<CoupleInfo | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
 
-  useEffect(() => {
-    loadCoupleInfo()
-  }, [t])
-
-  const loadCoupleInfo = async () => {
+  const loadCoupleInfo = useCallback(async () => {
     try {
       const userId = await getCurrentUserId()
       setCurrentUserId(userId)
@@ -86,7 +82,11 @@ export default function CoupleLinkStatusPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [t])
+
+  useEffect(() => {
+    void loadCoupleInfo()
+  }, [loadCoupleInfo])
 
   const isInviter = currentUserId === coupleInfo?.inviter_id
 

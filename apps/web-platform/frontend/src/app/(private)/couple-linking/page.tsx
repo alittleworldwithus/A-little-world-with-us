@@ -1,11 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Heart, Copy, CheckCircle, AlertCircle } from 'lucide-react'
 import { LoadingState } from '@/components/shared/Loading'
 import { acceptPairInvite, createPairInvite, getPairStatus, type CoupleLinkStatus } from '@/lib/couple-link'
-import { getCurrentUserId } from '@/lib/supabase'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -21,14 +20,28 @@ export default function CoupleLinkingPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [acceptCode, setAcceptCode] = useState('')
   const [isAccepting, setIsAccepting] = useState(false)
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [lastStatusUpdatedAt, setLastStatusUpdatedAt] = useState<string | null>(null)
   const _prefersReduced = usePrefersReducedMotion()
 
+  const checkLinkStatus = useCallback(async () => {
+    try {
+      const status = await getPairStatus()
+      if (status) {
+        setInviteCode(status.inviteCode ?? '')
+        setLastStatusUpdatedAt((current) => current ?? new Date().toISOString())
+        setState(status.status === 'accepted' ? 'linked' : status.status === 'pending' ? 'pending' : 'create')
+      } else {
+        setState('create')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('CoupleLink.checkError'))
+      setState('error')
+    }
+  }, [t])
+
   useEffect(() => {
-    void getCurrentUserId().then(setCurrentUserId)
     void checkLinkStatus()
-  }, [])
+  }, [checkLinkStatus])
 
   const resolveLinkStatus = (nextStatus: CoupleLinkStatus | null, updatedAt?: string | null) => {
     if (!nextStatus) return
@@ -53,22 +66,6 @@ export default function CoupleLinkingPage() {
       resolveLinkStatus(nextStatus, row.updated_at)
     },
   })
-
-  const checkLinkStatus = async () => {
-    try {
-      const status = await getPairStatus()
-      if (status) {
-        setInviteCode(status.inviteCode ?? '')
-        setLastStatusUpdatedAt((current) => current ?? new Date().toISOString())
-        setState(status.status === 'accepted' ? 'linked' : status.status === 'pending' ? 'pending' : 'create')
-      } else {
-        setState('create')
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('CoupleLink.checkError'))
-      setState('error')
-    }
-  }
 
   const handleCreateInvite = async () => {
     try {

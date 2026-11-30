@@ -86,7 +86,7 @@ export default function CoupleSettings() {
     } finally {
       setLoading(false)
     }
-  }, [loadOccasions])
+  }, [loadOccasions, t])
 
   useEffect(() => {
     void loadStatus()

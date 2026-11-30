@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Bell, CalendarDays, ChevronDown, ChevronUp, Droplet, Heart, Plus, Settings2, Sparkles, X } from 'lucide-react'
 import { addDays, calendarDaysBetween, calculateCycleSummary, getAcceptedCareContext, getCareLogs, getCareReminders, getCycleSettings, getFertilityLabel, getPeriodForecastLabel, periodStarts, saveCareLog, saveCareReminder, saveCycleSettings, savePeriodDates, type CareDraft, type CareLog, type CareReminder, type CycleHistoryEntry, type CycleSettings } from '@/lib/care-data'
 import ExplicitAdviceControl from '@/features/ai-guardian/ExplicitAdviceControl'
@@ -48,12 +48,12 @@ export default function CarePage() {
   const [logOpen, setLogOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [initialSection, setInitialSection] = useState<Section | null>(null)
-  const reload = async () => {
+  const reload = useCallback(async () => {
     setLoading(true)
     setLoadError(null)
     try { const next = await getAcceptedCareContext(); setContext(next); if (next) { const [nextLogs, nextSettings] = await Promise.all([getCareLogs(next.coupleId), getCycleSettings(next.coupleId)]); setLogs(nextLogs); setSettings(nextSettings) } } catch (error_) { console.error('[care] load failed:', error_); setLoadError(error_ instanceof Error ? error_.message : t('Care.loadErrorTitle')) } finally { setLoading(false) }
-  }
-  useEffect(() => { void reload() }, [])
+  }, [t])
+  useEffect(() => { void reload() }, [reload])
 
   useEffect(() => {
     if (!context?.coupleId) return
@@ -79,7 +79,7 @@ export default function CarePage() {
       }, () => { void reload() })
       .subscribe()
     return () => { void supabase.removeChannel(channel) }
-  }, [context?.coupleId])
+  }, [context?.coupleId, reload])
   const summary = useMemo(() => calculateCycleSummary(logs, settings ?? { couple_id: '', cycle_length: 28, period_length: 5, last_period_start: null, updated_at: '' }), [logs, settings])
   const openLog = (section: Section | null = null) => { setInitialSection(section); setLogOpen(true) }
 

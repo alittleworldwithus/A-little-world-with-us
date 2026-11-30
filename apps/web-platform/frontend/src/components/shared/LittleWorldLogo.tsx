@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 
 interface LittleWorldLogoProps {
   className?: string;
@@ -16,7 +17,7 @@ export function LittleWorldLogo({
   return (
     <div className={`flex items-center gap-3 select-none ${className}`}>
       {/* Clean Celestial Hearts Tile */}
-      <img
+      <Image
         src="/logo.svg"
         alt="A Little World Icon"
         width={size}

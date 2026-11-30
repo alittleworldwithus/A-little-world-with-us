@@ -1,5 +1,4 @@
 'use client'
-/* eslint-disable @next/next/no-img-element -- Chat attachments use user-provided URLs and GIF media. */
 
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'

@@ -116,7 +116,7 @@ function OnThisDay({ coupleId }: { coupleId: string }) {
     return () => {
       mounted = false
     }
-  }, [coupleId])
+  }, [coupleId, t])
 
   const visibleMemories = useMemo(() => memories.slice(0, 3), [memories])
 

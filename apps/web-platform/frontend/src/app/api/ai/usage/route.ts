@@ -46,7 +46,14 @@ export async function GET(req: NextRequest) {
     cloudflare: Boolean((env.CLOUDFLARE_API_KEY?.trim() || env.CLOUDFLARE_API_TOKEN?.trim()) && !env.CLOUDFLARE_API_KEY?.startsWith('your_')),
   }
 
-  const providers: Record<string, any> = {}
+  const providers: Record<string, {
+    configured: boolean
+    status: string
+    calls_today: number
+    total_calls: number
+    errors_today: number
+    last_used: null
+  }> = {}
   for (const [prov, configured] of Object.entries(providersConfig)) {
     providers[prov] = {
       configured,

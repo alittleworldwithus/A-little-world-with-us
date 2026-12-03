@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { haversine } from '../_shared/haversine.ts'
 import { getCouplePartnerId } from '../_shared/couplePartner.ts'
+import { expoTicketsDelivered } from '../_shared/expoPush.ts'
 
 type SavedPlace = {
   id: string
@@ -94,8 +95,8 @@ async function notifyPartner(
     body: JSON.stringify(messages),
   })
   if (!response.ok) return false
-  await response.json()
-  return true
+  const payload = await response.json().catch(() => null)
+  return expoTicketsDelivered(payload, messages.length)
 }
 
 async function processLocation(

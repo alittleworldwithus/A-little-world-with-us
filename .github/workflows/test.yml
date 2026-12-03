@@ -38,6 +38,7 @@ jobs:
           apps/web-platform/backend/supabase/functions/_shared/couplePartner.test.ts
           apps/web-platform/backend/supabase/functions/check-missed-checkin/notification-state.test.ts
           apps/web-platform/backend/supabase/functions/location-alerts/recipient.test.ts
+          apps/web-platform/backend/supabase/functions/_shared/expoPush.test.ts
       - name: Type-check Supabase Edge Functions
         run: >-
           deno check

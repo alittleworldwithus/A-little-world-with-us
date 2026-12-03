@@ -22,6 +22,7 @@ Deno.serve(async (request) => {
 
   const body = await request.json().catch(() => null) as { type?: 'sos' | 'sharing_stopped' | 'location_stale'; userId?: string; title?: string; message?: string } | null
   if (!body?.type || !body.userId) return Response.json({ error: 'type and userId are required' }, { status: 400 })
+  const alertType = body.type
   if (body.userId !== user.id) return new Response('Forbidden', { status: 403 })
 
   const { data: link } = await supabase.from('couple_links')
@@ -34,15 +35,15 @@ Deno.serve(async (request) => {
   const recipientId = getLocationAlertRecipient(link, user.id)
   if (!recipientId) return Response.json({ sent: 0 })
   const { data: devices } = await supabase.from('push_devices').select('expo_push_token,preferences').eq('user_id', recipientId)
-  const eligible = ((devices ?? []) as PushDevice[]).filter((device) => device.preferences?.[body.type] !== false)
+  const eligible = ((devices ?? []) as PushDevice[]).filter((device) => device.preferences?.[alertType] !== false)
   if (!eligible.length) return Response.json({ sent: 0 })
 
   const messages = eligible.map((device) => ({
     to: device.expo_push_token,
     sound: 'default',
-    title: body.title ?? (body.type === 'sos' ? 'Safety alert' : 'Location sharing update'),
+    title: body.title ?? (alertType === 'sos' ? 'Safety alert' : 'Location sharing update'),
     body: body.message ?? (body.type === 'sos' ? 'Your partner sent an SOS alert.' : 'Check the location safety dashboard.'),
-    data: { type: body.type, userId: body.userId },
+    data: { type: alertType, userId: body.userId },
   }))
   const response = await fetch('https://exp.host/--/api/v2/push/send', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(messages),

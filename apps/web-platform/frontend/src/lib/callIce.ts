@@ -5,31 +5,10 @@ const DEFAULT_STUN_SERVERS = [
   'stun:stun.cloudflare.com:3478',
 ]
 
-function getTurnUrls(): string[] {
-  return (process.env.NEXT_PUBLIC_TURN_URLS ?? '')
-    .split(',')
-    .map((url) => url.trim())
-    .filter((url) => url.startsWith('turn:') || url.startsWith('turns:'))
-}
-
+/** Static fallback contains public STUN servers only. TURN credentials are issued per authenticated user by /api/turn/credentials. */
 export function getCallIceConfiguration(): RTCConfiguration {
-  const turnUrls = getTurnUrls()
-  const username = process.env.NEXT_PUBLIC_TURN_USERNAME?.trim()
-  const credential = process.env.NEXT_PUBLIC_TURN_CREDENTIAL?.trim()
-
-  const iceServers: RTCIceServer[] = DEFAULT_STUN_SERVERS.map((url) => ({ urls: url }))
-
-  if (turnUrls.length > 0 && username && credential) {
-    iceServers.push({
-      urls: turnUrls,
-      username,
-      credential,
-    })
-  }
-
-  return { iceServers }
+  return { iceServers: DEFAULT_STUN_SERVERS.map((url) => ({ urls: url })) }
 }
-
 
 let cachedDynamicConfiguration: { configuration: RTCConfiguration; expiresAt: number } | null = null
 

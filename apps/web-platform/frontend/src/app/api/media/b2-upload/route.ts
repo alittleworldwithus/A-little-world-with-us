@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   const contentLength = Number(body.contentLength)
   const sha1 = body.sha1?.trim() || ''
 
-  if (!coupleId || !fileName || fileName.length > 512 || fileName.includes('\0') || !Number.isSafeInteger(contentLength) || contentLength <= MAX_SHARED_DOCUMENT_SIZE || contentLength > MAX_LARGE_MEDIA_SIZE || !/^[a-f0-9]{40}$/i.test(sha1)) {
+  if (!coupleId || !fileName || fileName.length > 512 || fileName.includes('\0') || contentType !== 'application/octet-stream' || !Number.isSafeInteger(contentLength) || contentLength <= MAX_SHARED_DOCUMENT_SIZE || contentLength > MAX_LARGE_MEDIA_SIZE || !/^[a-f0-9]{40}$/i.test(sha1)) {
     return NextResponse.json({ error: 'Invalid large-media upload request.' }, { status: 400 })
   }
 

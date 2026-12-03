@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { createEmailNotifier } from '../_shared/emailNotifier.ts'
+import { createEmailNotifier, type EmailNotifier } from '../_shared/emailNotifier.ts'
+import { getCouplePartnerId } from '../_shared/couplePartner.ts'
 import { deliverAndPersistEmergencyEmail, type EmergencyEmailDeliveryState } from './email-notification-state.ts'
 import { expoTicketsDelivered, getNotificationRetryState } from './notification-state.ts'
 
@@ -13,7 +14,6 @@ type SafetyCheckin = {
   expected_until: string | null
   notification_attempts: number
 }
-type CoupleLink = { inviter_id: string; accepted_by: string }
 type PushDevice = { expo_push_token: string; preferences: Record<string, boolean> | null }
 type PendingEmergencyEmail = { id: string; checkin_id: string; contact_id: string; attempts: number }
 
@@ -24,7 +24,6 @@ if (!supabaseUrl || !serviceRole) {
 }
 
 const supabase = createClient(supabaseUrl, serviceRole)
-const emailNotifier = createEmailNotifier((name) => Deno.env.get(name))
 
 
 async function setNotificationStatus(checkinId: string, status: 'pending' | 'processing' | 'delivered' | 'failed', attempts: number, error: string | null) {
@@ -80,7 +79,7 @@ Deno.serve(async (request) => {
 
     const { data: links, error: linksError } = await supabase
       .from('couple_links')
-      .select('inviter_id,accepted_by')
+      .select('couple_id,inviter_id,accepted_by')
       .eq('status', 'accepted')
     if (linksError) return Response.json({ error: linksError.message }, { status: 500 })
 
@@ -97,11 +96,7 @@ Deno.serve(async (request) => {
       if (typeof claimedAttempts !== 'number') continue
       processed += 1
 
-      const link = (links ?? []).find((candidate: CoupleLink) =>
-        candidate.inviter_id === checkin.user_id || candidate.accepted_by === checkin.user_id)
-      const partnerId = link
-        ? (link.inviter_id === checkin.user_id ? link.accepted_by : link.inviter_id)
-        : null
+      const partnerId = getCouplePartnerId(links ?? [], checkin.couple_id, checkin.user_id)
       const attempts = claimedAttempts
       const { data: contacts, error: contactsError } = await supabase
         .from('emergency_contacts')
@@ -190,7 +185,19 @@ Deno.serve(async (request) => {
       .limit(100)
     if (pendingEmailError) return Response.json({ error: pendingEmailError.message }, { status: 500 })
 
+    let emailNotifier: EmailNotifier | null = null
+    if ((pendingEmails ?? []).length > 0) {
+      try {
+        emailNotifier = createEmailNotifier((name) => Deno.env.get(name))
+      } catch (error) {
+        console.error('[check-missed-checkin] Email provider is not configured; queued emails remain pending.', {
+          error_type: error instanceof Error ? error.name : 'configuration_error',
+        })
+      }
+    }
+
     for (const pending of (pendingEmails ?? []) as PendingEmergencyEmail[]) {
+      if (!emailNotifier) break
       const { data: claimed, error: claimEmailError } = await supabase
         .from('safety_email_outbox')
         .update({ status: 'processing', attempts: pending.attempts + 1, updated_at: new Date().toISOString() })

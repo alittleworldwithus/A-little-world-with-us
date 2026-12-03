@@ -9,7 +9,7 @@ import { KOREAN_VOCAB } from '@/data/korean-vocab'
 import { KOREAN_ADVANCED_VOCAB } from '@/data/korean-advanced'
 import { AIProviderError, generateAiResponse } from '@/lib/ai/providers'
 import { logAiUsage } from '@/lib/ai/usage-log'
-import { checkAiUsageLimit, checkRateLimit } from '@/lib/rate-limit'
+import { checkAiUsageLimit, checkDailyRateLimit, checkRateLimit } from '@/lib/rate-limit'
 
 const quizTypes = ['multiple_choice', 'fill_blank', 'matching', 'listening', 'typing'] as const
 const requestSchema = z.object({
@@ -159,6 +159,8 @@ export async function POST(req: NextRequest) {
     }
 
     const input = requestSchema.parse(await req.json())
+    const dailyLimit = await checkDailyRateLimit(user.id, 75)
+    if (!dailyLimit.allowed) return NextResponse.json({ error: 'Daily AI usage limit exceeded. Please try again tomorrow.', resetTime: dailyLimit.resetTime }, { status: 429 })
     const prompt = buildPrompt(input)
     promptLength = prompt.length
     try {

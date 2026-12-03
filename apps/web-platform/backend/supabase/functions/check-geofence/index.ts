@@ -1,5 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { haversine } from '../_shared/haversine.ts'
+import { getCouplePartnerId, type CoupleMembershipLink } from '../_shared/couplePartner.ts'
+import { expoTicketsDelivered } from '../_shared/expoPush.ts'
 
 type SavedPlace = {
   id: string
@@ -17,10 +19,6 @@ type UserLocation = {
   longitude: number
 }
 
-type CoupleLink = {
-  inviter_id: string
-  accepted_by: string
-}
 
 type PushDevice = {
   // nosemgrep
@@ -97,20 +95,16 @@ async function notifyPartner(
     body: JSON.stringify(messages),
   })
   if (!response.ok) return false
-  await response.json()
-  return true
+  const payload = await response.json().catch(() => null)
+  return expoTicketsDelivered(payload, messages.length)
 }
 
 async function processLocation(
   location: UserLocation,
   places: SavedPlace[],
-  links: CoupleLink[],
+  links: { couple_id: string; inviter_id: string; accepted_by: string }[],
 ): Promise<{ inserted: number; notified: number }> {
-  const link = links.find((candidate) =>
-    candidate.inviter_id === location.user_id || candidate.accepted_by === location.user_id)
-  const partnerId = link
-    ? (link.inviter_id === location.user_id ? link.accepted_by : link.inviter_id)
-    : null
+  const partnerId = getCouplePartnerId(links, location.couple_id, location.user_id)
   if (!partnerId) return { inserted: 0, notified: 0 }
 
   let inserted = 0
@@ -189,7 +183,7 @@ Deno.serve(async (request) => {
 
     const { data: links, error: linksError } = await supabase
       .from('couple_links')
-      .select('inviter_id,accepted_by')
+      .select('couple_id,inviter_id,accepted_by')
       .eq('status', 'accepted')
     if (linksError) return Response.json({ error: linksError.message }, { status: 500 })
 
@@ -199,7 +193,7 @@ Deno.serve(async (request) => {
       const result = await processLocation(
         location,
         (places ?? []) as SavedPlace[],
-        (links ?? []) as CoupleLink[],
+        (links ?? []) as CoupleMembershipLink[],
       )
       inserted += result.inserted
       notified += result.notified

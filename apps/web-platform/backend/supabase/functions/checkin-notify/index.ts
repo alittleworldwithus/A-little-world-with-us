@@ -1,4 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { expoTicketsDelivered } from '../_shared/expoPush.ts'
+import { getCouplePartnerId } from '../_shared/couplePartner.ts'
 
 type PushDevice = { expo_push_token: string; preferences: Record<string, boolean> | null }
 type Checkin = { id: string; couple_id: string; user_id: string; checkin_type: 'safe' | 'need_help' | 'home'; message: string | null; expected_until: string | null }
@@ -33,12 +35,14 @@ Deno.serve(async (request) => {
 
   const { data: link } = await supabase
     .from('couple_links')
-    .select('inviter_id,accepted_by')
+    .select('couple_id,inviter_id,accepted_by')
     .eq('status', 'accepted')
+    .eq('couple_id', checkin.couple_id)
     .or(`inviter_id.eq.${user.id},accepted_by.eq.${user.id}`)
     .maybeSingle()
   if (!link) return Response.json({ sent: 0 })
-  const partnerId = link.inviter_id === user.id ? link.accepted_by : link.inviter_id
+  const partnerId = getCouplePartnerId([link], checkin.couple_id, user.id)
+  if (!partnerId) return new Response('Forbidden', { status: 403 })
 
   const statusUpdate = checkin.expected_until
     ? { status: 'pending' }
@@ -72,5 +76,10 @@ Deno.serve(async (request) => {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(messages),
   })
-  return Response.json({ sent: messages.length, status: statusUpdate.status }, { status: response.ok ? 200 : 502 })
+  if (!response.ok) return Response.json({ error: 'Expo Push API rejected the notification.' }, { status: 502 })
+  const payload = await response.json().catch(() => null)
+  if (!expoTicketsDelivered(payload, messages.length)) {
+    return Response.json({ error: 'Expo did not accept every notification.' }, { status: 502 })
+  }
+  return Response.json({ sent: messages.length, status: statusUpdate.status })
 })

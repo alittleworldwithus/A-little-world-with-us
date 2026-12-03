@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getLocationAlertRecipient } from './recipient.ts'
+import { expoTicketsDelivered } from '../_shared/expoPush.ts'
 
 type PushDevice = { expo_push_token: string; preferences: Record<string, boolean> | null }
 
@@ -46,5 +47,10 @@ Deno.serve(async (request) => {
   const response = await fetch('https://exp.host/--/api/v2/push/send', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(messages),
   })
-  return Response.json({ sent: messages.length, expo: await response.json() }, { status: response.ok ? 200 : 502 })
+  if (!response.ok) return Response.json({ error: 'Expo Push API rejected the notification.' }, { status: 502 })
+  const payload = await response.json().catch(() => null)
+  if (!expoTicketsDelivered(payload, messages.length)) {
+    return Response.json({ error: 'Expo did not accept every notification.' }, { status: 502 })
+  }
+  return Response.json({ sent: messages.length })
 })

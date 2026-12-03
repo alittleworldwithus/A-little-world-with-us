@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { expoTicketsDelivered } from '../_shared/expoPush.ts'
+import { getCouplePartnerId } from '../_shared/couplePartner.ts'
 
 type UserLocation = {
   user_id: string
@@ -7,7 +8,6 @@ type UserLocation = {
   battery_level: number | null
   is_charging: boolean | null
 }
-type CoupleLink = { inviter_id: string; accepted_by: string }
 type PushDevice = { expo_push_token: string; preferences: Record<string, boolean> | null }
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')
@@ -35,7 +35,7 @@ Deno.serve(async (request) => {
 
   const { data: links, error: linksError } = await supabase
     .from('couple_links')
-    .select('inviter_id,accepted_by')
+    .select('couple_id,inviter_id,accepted_by')
     .eq('status', 'accepted')
   if (linksError) return Response.json({ error: linksError.message }, { status: 500 })
 
@@ -46,11 +46,7 @@ Deno.serve(async (request) => {
   for (const location of (locations ?? []) as UserLocation[]) {
     if (location.battery_level === null || location.battery_level > threshold || location.is_charging) continue
     checked += 1
-    const link = (links ?? []).find((candidate: CoupleLink) =>
-      candidate.inviter_id === location.user_id || candidate.accepted_by === location.user_id)
-    const partnerId = link
-      ? (link.inviter_id === location.user_id ? link.accepted_by : link.inviter_id)
-      : null
+    const partnerId = getCouplePartnerId(links, location.couple_id, location.user_id)
     if (!partnerId) continue
 
     const { count, error: logError } = await supabase

@@ -37,6 +37,16 @@ jobs:
           deno test
           apps/web-platform/backend/supabase/functions/_shared/couplePartner.test.ts
           apps/web-platform/backend/supabase/functions/check-missed-checkin/notification-state.test.ts
+          apps/web-platform/backend/supabase/functions/location-alerts/recipient.test.ts
+      - name: Type-check Supabase Edge Functions
+        run: >-
+          deno check
+          apps/web-platform/backend/supabase/functions/checkin-notify/index.ts
+          apps/web-platform/backend/supabase/functions/check-battery/index.ts
+          apps/web-platform/backend/supabase/functions/check-missed-checkin/index.ts
+          apps/web-platform/backend/supabase/functions/check-geofence/index.ts
+          apps/web-platform/backend/supabase/functions/location-alerts/index.ts
+          apps/web-platform/backend/supabase/functions/reveal-surprises/index.ts
 
   web:
     runs-on: ubuntu-latest

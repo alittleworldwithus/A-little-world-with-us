@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { AIProviderError, generateAiResponse } from '@/lib/ai/providers'
 import { logAiUsage } from '@/lib/ai/usage-log'
-import { checkAiUsageLimit, checkRateLimit } from '@/lib/rate-limit'
+import { checkAiUsageLimit, checkDailyRateLimit, checkRateLimit } from '@/lib/rate-limit'
 
 const journalReflectSchema = z.object({
   journal_id: z.string().min(1),
@@ -44,6 +44,8 @@ export async function POST(req: NextRequest) {
     }
 
     const { journal_id: journalId } = journalReflectSchema.parse(await req.json())
+    const dailyLimit = await checkDailyRateLimit(user.id, 75)
+    if (!dailyLimit.allowed) return NextResponse.json({ error: 'Daily AI usage limit exceeded. Please try again tomorrow.', resetTime: dailyLimit.resetTime }, { status: 429 })
     const { data: entry, error: entryError } = await supabase
       .from('memories')
       .select('id,couple_id,user_id,title,description,metadata,category')

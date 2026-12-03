@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   migration-verification:
-    name: Database Migration Syntax Pre-flight
+    name: Database SQL Syntax Validation
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -23,8 +23,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Pre-flight Migration Runner Check
-        run: python scripts/production_migrate.py
+      - name: Install PostgreSQL SQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+      - name: Parse canonical bootstrap and forward migrations
+        run: python scripts/validate_sql_syntax.py
 
   web-production-build:
     name: Next.js Production Build & Tests

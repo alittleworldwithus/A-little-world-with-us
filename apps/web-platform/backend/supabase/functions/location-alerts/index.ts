@@ -2,7 +2,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getLocationAlertRecipient } from './recipient.ts'
 import { expoTicketsDelivered } from '../_shared/expoPush.ts'
 
-type PushDevice = { expo_push_token: string; preferences: Record<string, boolean> | null }
+type LocationAlertType = 'sos' | 'sharing_stopped' | 'location_stale'
+type PushDevice = { expo_push_token: string; preferences: Record<LocationAlertType, boolean> | null }
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')
 const serviceRole = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
@@ -22,7 +23,7 @@ Deno.serve(async (request) => {
 
   const body = await request.json().catch(() => null) as { type?: 'sos' | 'sharing_stopped' | 'location_stale'; userId?: string; title?: string; message?: string } | null
   if (!body?.type || !body.userId) return Response.json({ error: 'type and userId are required' }, { status: 400 })
-  const alertType = body.type
+  const alertType: LocationAlertType = body.type
   if (body.userId !== user.id) return new Response('Forbidden', { status: 403 })
 
   const { data: link } = await supabase.from('couple_links')

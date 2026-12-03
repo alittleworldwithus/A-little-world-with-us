@@ -167,7 +167,7 @@ export async function POST(req: Request) {
       const chatId = callback.message?.chat?.id
       const topicId = callback.message?.message_thread_id
 
-      if (action === 'world_start_quiz') {
+      if (action === 'world_start_quiz' || action === 'world_korean_quiz') {
         await sendQuiz(topicId, chatId)
         return NextResponse.json({ ok: true, action: 'quiz_started' })
       }

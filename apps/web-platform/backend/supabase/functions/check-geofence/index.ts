@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { haversine } from '../_shared/haversine.ts'
-import { getCouplePartnerId } from '../_shared/couplePartner.ts'
+import { getCouplePartnerId, type CoupleMembershipLink } from '../_shared/couplePartner.ts'
 import { expoTicketsDelivered } from '../_shared/expoPush.ts'
 
 type SavedPlace = {
@@ -193,7 +193,7 @@ Deno.serve(async (request) => {
       const result = await processLocation(
         location,
         (places ?? []) as SavedPlace[],
-        (links ?? []) as CoupleLink[],
+        (links ?? []) as CoupleMembershipLink[],
       )
       inserted += result.inserted
       notified += result.notified

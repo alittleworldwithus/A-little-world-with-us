@@ -145,6 +145,26 @@ describe('Telegram webhook security and commands', () => {
     )
   })
 
+  it('handles the daily Korean word callback emitted by telegram.ts', async () => {
+    sendTelegramMessage.mockResolvedValue({ ok: true })
+    const response = await POST(allowedRequest({
+      callback_query: {
+        id: 'daily-korean-word-1',
+        data: 'world_korean_quiz',
+        from: { id: 123456789 },
+        message: { chat: { id: -1003992125718 }, message_thread_id: 2 },
+      },
+    }))
+    const payload = await response.json()
+    expect(response.status).toBe(200)
+    expect(payload.action).toBe('quiz_started')
+    expect(answerTelegramCallbackQuery).toHaveBeenCalledWith('daily-korean-word-1')
+    expect(sendTelegramMessage).toHaveBeenCalledWith(
+      expect.stringContaining('Daily Korean Quiz'),
+      expect.objectContaining({ chatId: -1003992125718, topicId: 2 })
+    )
+  })
+
   it('does not falsely claim that /spend wrote to the database', async () => {
     sendTelegramMessage.mockResolvedValue({ ok: true })
     const response = await POST(allowedRequest({

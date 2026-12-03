@@ -23,6 +23,21 @@ permissions:
   contents: read
 
 jobs:
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test Supabase Edge Function shared logic
+        run: >-
+          deno test
+          apps/web-platform/backend/supabase/functions/_shared/couplePartner.test.ts
+          apps/web-platform/backend/supabase/functions/check-missed-checkin/notification-state.test.ts
+
   web:
     runs-on: ubuntu-latest
     steps:

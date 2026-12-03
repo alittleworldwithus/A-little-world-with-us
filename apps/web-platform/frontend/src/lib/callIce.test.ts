@@ -12,41 +12,18 @@ async function loadConfiguration() {
 }
 
 describe('getCallIceConfiguration', () => {
-  it('keeps the public STUN fallback when TURN credentials are absent', async () => {
-    vi.stubEnv('NEXT_PUBLIC_TURN_URLS', '')
-    vi.stubEnv('NEXT_PUBLIC_TURN_USERNAME', '')
-    vi.stubEnv('NEXT_PUBLIC_TURN_CREDENTIAL', '')
-
-    const config = await loadConfiguration()
-
-    expect(config.iceServers.length).toBe(4)
-    expect(config.iceServers.every((server) => !String(server.urls).startsWith('turn:'))).toBe(true)
-  })
-
-  it('adds only valid TURN URLs when both credentials are configured', async () => {
-    vi.stubEnv('NEXT_PUBLIC_TURN_URLS', ' turn:relay.example:3478, https://not-a-turn-url, turns:relay.example:5349 ')
-    vi.stubEnv('NEXT_PUBLIC_TURN_USERNAME', ' short-lived-user ')
-    vi.stubEnv('NEXT_PUBLIC_TURN_CREDENTIAL', ' short-lived-secret ')
-
-    const config = await loadConfiguration()
-    const turnServer = config.iceServers[config.iceServers.length - 1]
-
-    expect(turnServer.urls).toEqual(['turn:relay.example:3478', 'turns:relay.example:5349'])
-    expect(turnServer.username).toBe('short-lived-user')
-    expect(turnServer.credential).toBe('short-lived-secret')
-  })
-
-  it('does not add a partially configured TURN server', async () => {
+  it('uses only public STUN servers for the static fallback', async () => {
     vi.stubEnv('NEXT_PUBLIC_TURN_URLS', 'turn:relay.example:3478')
-    vi.stubEnv('NEXT_PUBLIC_TURN_USERNAME', 'user')
-    vi.stubEnv('NEXT_PUBLIC_TURN_CREDENTIAL', '')
+    vi.stubEnv('NEXT_PUBLIC_TURN_USERNAME', 'public-user')
+    vi.stubEnv('NEXT_PUBLIC_TURN_CREDENTIAL', 'must-not-be-bundled')
 
     const config = await loadConfiguration()
 
     expect(config.iceServers).toHaveLength(4)
+    expect(config.iceServers.every((server) => !String(server.urls).startsWith('turn:'))).toBe(true)
+    expect(JSON.stringify(config)).not.toContain('must-not-be-bundled')
   })
 })
-
 
 describe('getCallIceConfigurationAsync', () => {
   it('uses authenticated Metered ICE servers when the server endpoint returns them', async () => {
@@ -71,7 +48,7 @@ describe('getCallIceConfigurationAsync', () => {
     expect(config.iceServers).toEqual(iceServers)
   })
 
-  it('falls back to the existing static configuration when the dynamic endpoint is unavailable', async () => {
+  it('falls back to public STUN servers when the dynamic endpoint is unavailable', async () => {
     vi.stubEnv('NEXT_PUBLIC_TURN_URLS', 'turn:legacy.relay.example:3478')
     vi.stubEnv('NEXT_PUBLIC_TURN_USERNAME', 'legacy-user')
     vi.stubEnv('NEXT_PUBLIC_TURN_CREDENTIAL', 'legacy-password')
@@ -80,7 +57,7 @@ describe('getCallIceConfigurationAsync', () => {
     const callIceModule = await import('./callIce')
     const config = await callIceModule.getCallIceConfigurationAsync('access-token', 'https://app.example')
 
-    expect(config.iceServers).toHaveLength(5)
-    expect(config.iceServers.some((server) => server.username === 'legacy-user')).toBe(true)
+    expect(config.iceServers).toHaveLength(4)
+    expect(config.iceServers.every((server) => !server.username && !server.credential)).toBe(true)
   })
 })

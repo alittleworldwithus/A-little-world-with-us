@@ -21,44 +21,17 @@ async function loadConfiguration() {
 }
 
 describe('getCallIceConfiguration', () => {
-  it('uses STUN when TURN credentials are not configured', async () => {
-    process.env.EXPO_PUBLIC_TURN_URLS = ''
-    process.env.EXPO_PUBLIC_TURN_USERNAME = ''
-    process.env.EXPO_PUBLIC_TURN_CREDENTIAL = ''
-
-    const config = await loadConfiguration()
-
-    expect(config.iceServers).toEqual([{ urls: 'stun:stun.l.google.com:19302' }])
-  })
-
-  it('adds valid TURN URLs only when username and credential are present', async () => {
-    process.env.EXPO_PUBLIC_TURN_URLS = ' turn:relay.example:3478, https://invalid.example, turns:relay.example:5349 '
-    process.env.EXPO_PUBLIC_TURN_USERNAME = ' short-lived-user '
-    process.env.EXPO_PUBLIC_TURN_CREDENTIAL = ' short-lived-secret '
-
-    const config = await loadConfiguration()
-
-    expect(config.iceServers).toEqual([
-      { urls: 'stun:stun.l.google.com:19302' },
-      {
-        urls: ['turn:relay.example:3478', 'turns:relay.example:5349'],
-        username: 'short-lived-user',
-        credential: 'short-lived-secret',
-      },
-    ])
-  })
-
-  it('fails closed to STUN if TURN configuration is incomplete', async () => {
+  it('uses only the public STUN server for the static fallback', async () => {
     process.env.EXPO_PUBLIC_TURN_URLS = 'turn:relay.example:3478'
-    process.env.EXPO_PUBLIC_TURN_USERNAME = 'user'
-    process.env.EXPO_PUBLIC_TURN_CREDENTIAL = ''
+    process.env.EXPO_PUBLIC_TURN_USERNAME = 'public-user'
+    process.env.EXPO_PUBLIC_TURN_CREDENTIAL = 'must-not-be-bundled'
 
     const config = await loadConfiguration()
 
     expect(config.iceServers).toEqual([{ urls: 'stun:stun.l.google.com:19302' }])
+    expect(JSON.stringify(config)).not.toContain('must-not-be-bundled')
   })
 })
-
 
 describe('getCallIceConfigurationAsync', () => {
   it('uses authenticated Metered ICE servers when the server endpoint returns them', async () => {
@@ -82,7 +55,7 @@ describe('getCallIceConfigurationAsync', () => {
     expect(config.iceServers).toEqual(iceServers)
   })
 
-  it('falls back to the existing static configuration when the dynamic endpoint is unavailable', async () => {
+  it('falls back to the public STUN server when the dynamic endpoint is unavailable', async () => {
     process.env.EXPO_PUBLIC_TURN_URLS = 'turn:legacy.relay.example:3478'
     process.env.EXPO_PUBLIC_TURN_USERNAME = 'legacy-user'
     process.env.EXPO_PUBLIC_TURN_CREDENTIAL = 'legacy-password'
@@ -91,7 +64,6 @@ describe('getCallIceConfigurationAsync', () => {
     const callIceModule = await import('./callIce')
     const config = await callIceModule.getCallIceConfigurationAsync('access-token', 'https://app.example')
 
-    expect(config.iceServers).toHaveLength(2)
-    expect(config.iceServers.some((server) => server.username === 'legacy-user')).toBe(true)
+    expect(config.iceServers).toEqual([{ urls: 'stun:stun.l.google.com:19302' }])
   })
 })

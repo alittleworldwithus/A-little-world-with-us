@@ -40,7 +40,7 @@ function createSupabase(user: { id: string } | null, coupleLink: { id: string } 
 const validBody = {
   coupleId: 'couple-1',
   fileName: 'birthday-video.mp4',
-  contentType: 'video/mp4',
+  contentType: 'application/octet-stream',
   contentLength: 50 * 1024 * 1024 + 1,
   sha1: 'a'.repeat(40),
 }
@@ -95,6 +95,14 @@ describe('B2 large-media upload authorization', () => {
     expect(getB2UploadTarget).not.toHaveBeenCalled()
   })
 
+  it('rejects non-opaque content types for encrypted large-media objects', async () => {
+    createServerClient.mockReturnValue(createSupabase({ id: 'user-1' }, { id: 'link-1' }))
+    const response = await POST(request({ ...validBody, contentType: 'text/html' }))
+
+    expect(response.status).toBe(400)
+    expect(getB2UploadTarget).not.toHaveBeenCalled()
+  })
+
   it('rejects callers who are not members of the requested accepted couple', async () => {
     const supabase = createSupabase({ id: 'user-1' }, null)
     createServerClient.mockReturnValue(supabase)
@@ -114,7 +122,7 @@ describe('B2 large-media upload authorization', () => {
     expect(body.provider).toBe('backblaze_b2')
     expect(getB2UploadTarget).toHaveBeenCalledWith(expect.objectContaining({
       objectName: expect.stringMatching(/^couples\/couple-1\/large-media\/user-1\//),
-      contentType: 'video/mp4',
+      contentType: 'application/octet-stream',
       contentLength: validBody.contentLength,
       sha1: validBody.sha1,
     }))

@@ -3,7 +3,7 @@ import { isSameOriginRequest } from '@/lib/csrf'
 import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { AIProviderError, generateAiResponse } from '@/lib/ai/providers'
+import { AI_PROVIDER_PROFILES, AIProviderError, generateAiResponse } from '@/lib/ai/providers'
 import { logAiUsage } from '@/lib/ai/usage-log'
 import { checkAiUsageLimit, checkRateLimit } from '@/lib/rate-limit'
 
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     const systemPrompt = 'You are a gentle, caring partner. Reflect briefly on this personal journal entry with empathy. 2-4 sentences. No advice unless asked. No medical or clinical language.'
     const userPrompt = `Title: ${entry.title}\n\n${entry.description ?? ''}\n\nMood: ${(entry.metadata as { mood_tag?: string } | null)?.mood_tag ?? 'unspecified'}`
     const result = await generateAiResponse({
-      allowedProviders: ['cerebras', 'gemini', 'groq'],
+      allowedProviders: AI_PROVIDER_PROFILES.relationshipWriting,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },

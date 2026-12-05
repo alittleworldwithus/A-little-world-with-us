@@ -6,7 +6,7 @@ import {
   optionalString,
   withAiRouteAuth,
 } from '@/lib/ai/route-helpers'
-import { AI_PROVIDER_PROFILES, generateAiResponse } from '@/lib/ai/providers'
+import { AI_PROVIDER_PROFILES, extractAiJson, generateAiResponse } from '@/lib/ai/providers'
 
 // Validation schema
 const messageSuggestionsSchema = z.object({
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     })
     let suggestions: string[]
     try {
-      suggestions = z.array(z.string()).parse(JSON.parse(generated.content))
+      suggestions = z.array(z.string()).parse(JSON.parse(extractAiJson(generated.content)))
     } catch (error) {
       console.error('Message suggestions AI response parsing failed:', error)
       return NextResponse.json({ error: 'AI service returned an invalid response.' }, { status: 502 })

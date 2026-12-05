@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { isSameOriginRequest } from '@/lib/csrf'
 import { z } from 'zod'
 import { filterByPrivacy, PrivacySettingsUnavailableError } from '@/lib/ai/privacy-guard'
-import { AI_PROVIDER_PROFILES, generateAiResponse } from '@/lib/ai/providers'
+import { AI_PROVIDER_PROFILES, extractAiJson, generateAiResponse } from '@/lib/ai/providers'
 import {
   AI_COMPLETION_BUDGET,
   optionalString,
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     })
     let dateIdeas: z.infer<typeof generatedDateIdeasSchema>
     try {
-      dateIdeas = generatedDateIdeasSchema.parse(JSON.parse(generated.content))
+      dateIdeas = generatedDateIdeasSchema.parse(JSON.parse(extractAiJson(generated.content)))
     } catch (error) {
       console.error('Date ideas AI response parsing failed:', error)
       return NextResponse.json({ error: 'AI service returned an invalid response.' }, { status: 502 })

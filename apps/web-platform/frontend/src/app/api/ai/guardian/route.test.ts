@@ -18,6 +18,9 @@ vi.mock('@supabase/ssr', () => ({
 }))
 
 vi.mock('@/lib/ai/providers', () => ({
+  AI_PROVIDER_PROFILES: {
+    safetyReflection: ['openrouter', 'cohere', 'cloudflare', 'groq', 'gemini'],
+  },
   AIProviderError: class AIProviderError extends Error {},
   generateAiResponse,
 }))

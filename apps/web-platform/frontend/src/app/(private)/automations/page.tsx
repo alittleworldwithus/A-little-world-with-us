@@ -82,14 +82,14 @@ const DEFAULT_PIPELINE_NODES: WorkflowNode[] = [
     id: 'node-love-note-ai',
     title: 'Sweet Morning Note AI',
     category: 'ai',
-    type: 'Gemini Couple Companion',
+    type: 'Free-Tier Couple Companion',
     enabled: true,
     x: 400,
     y: 50,
     status: 'idle',
     config: {
-      model: 'gemini-2.5-flash',
-      prompt: 'Generate an affectionate morning message in Burmese with warm emojis.',
+      model: 'openrouter',
+      prompt: 'Generate a short affectionate morning message in Burmese with warm emojis.',
       tone: 'Loving & Wholesome',
     },
     icon: 'Heart',
@@ -317,16 +317,41 @@ export default function AutomationPipelinePage() {
       );
 
       let executionDetail = `Executed: ${node.type}`;
-      if (node.id === 'node-morning-time') {
-        executionDetail = 'Chime triggered for 07:00 AM (Asia/Yangon)';
-      } else if (node.id === 'node-love-note-ai') {
-        executionDetail = 'AI generated: "မင်္ဂလာနံနက်ခင်းပါ ချစ်ရသူရေ... မနက်စာကောင်းကောင်းစားပြီး ရေများများသောက်နော်"';
+      let executionType: 'success' | 'warn' = 'success';
+      if (node.category === 'ai') {
+        try {
+          const providerChoice = ['openrouter', 'cohere', 'cloudflare', 'groq', 'gemini'].includes(
+            String(node.config.model || '')
+          )
+            ? String(node.config.model)
+            : 'openrouter';
+          const aiRes = await fetch('/api/ai/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: String(node.config.prompt || 'Generate an affectionate daily check-in message for a couple.'),
+              provider: providerChoice,
+            }),
+          });
+          const aiBody = (await aiRes.json()) as { response?: string; provider?: string; error?: string };
+          if (aiRes.ok && aiBody.response) {
+            executionDetail = `Live AI (${aiBody.provider || providerChoice}): ${aiBody.response.slice(0, 140)}`;
+          } else {
+            executionDetail = `AI endpoint HTTP ${aiRes.status}: ${aiBody.error || 'Unable to execute AI node'}`;
+            executionType = 'warn';
+          }
+        } catch {
+          executionDetail = 'Network error calling /api/ai/chat';
+          executionType = 'warn';
+        }
+      } else if (node.id === 'node-morning-time') {
+        executionDetail = `Schedule verified (${node.config.cron || '07:00 AM Daily'}, ${node.config.timezone || 'Asia/Yangon'})`;
       } else if (node.id === 'node-wellness-check') {
-        executionDetail = 'Health check: Hydration prompt & cycle comfort note logged.';
+        executionDetail = `Wellness cadence ready (${node.config.remindWaterIntake || 'Every 2 Hours'})`;
       } else if (node.id === 'node-finance-guard') {
-        executionDetail = 'Budget monitor: Shared monthly spend ($140 / $500) is safe.';
+        executionDetail = `Budget threshold active (${node.config.threshold || '$500 Monthly Limit'})`;
       } else if (node.id === 'node-notify-couple') {
-        executionDetail = 'Dispatcher: Sent to Telegram couple bot & in-app alerts!';
+        executionDetail = `Dispatch route ready (${node.config.destination || 'Telegram Bot & In-App'})`;
       }
 
       setLogs(prev => [
@@ -334,7 +359,7 @@ export default function AutomationPipelinePage() {
           timestamp: new Date().toLocaleTimeString(),
           nodeTitle: node.title,
           message: executionDetail,
-          type: 'success',
+          type: executionType,
         },
         ...prev,
       ]);
@@ -743,7 +768,7 @@ export default function AutomationPipelinePage() {
                     <div>
                       <label className="text-text-2 font-medium block mb-1">{t('Automations.aiModel')}</label>
                       <select
-                        value={selectedNode.config.model || 'gemini-2.5-flash'}
+                        value={selectedNode.config.model || 'openrouter'}
                         onChange={e => {
                           const val = e.target.value;
                           setNodes(prev =>
@@ -756,8 +781,10 @@ export default function AutomationPipelinePage() {
                         }}
                         className="w-full px-3 py-1.5 rounded-xl bg-card border border-border text-text-1 focus:outline-none focus:ring-1 focus:ring-accent-1"
                       >
-                        <option value="gemini-2.5-flash">{`Gemini 2.5 Flash (${t('Automations.fastFree')})`}</option>
-                        <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
+                        <option value="openrouter">{`OpenRouter :free (${t('Automations.fastFree')})`}</option>
+                        <option value="cohere">Cohere Free Tier (command-a-03-2025)</option>
+                        <option value="cloudflare">Cloudflare Workers AI (@cf/meta/llama-3.1-8b-instruct)</option>
+                        <option value="gemini">Google Gemini Free Tier</option>
                       </select>
                     </div>
 

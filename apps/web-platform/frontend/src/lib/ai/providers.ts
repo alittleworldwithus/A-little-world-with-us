@@ -41,15 +41,17 @@ export class AIProviderError extends Error {
 }
 
 const fallbackOrder: AiProvider[] = [
+  'openrouter',
+  'cohere',
+  'cloudflare',
   'groq',
   'gemini',
-  'openrouter',
-  'mistral',
-  'cohere',
-  'cerebras',
-  'nvidia',
-  'huggingface',
-  'cloudflare',
+]
+
+const OPENROUTER_FREE_MODELS = [
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'google/gemma-4-31b-it:free',
+  'openrouter/free',
 ]
 
 const openAiCompatibleProviders: Partial<Record<AiProvider, { key: string; endpoint: string; model: string }>> = {
@@ -61,7 +63,7 @@ const openAiCompatibleProviders: Partial<Record<AiProvider, { key: string; endpo
   openrouter: {
     key: 'OPENROUTER_API_KEY',
     endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-    model: 'openai/gpt-4o-mini',
+    model: 'nvidia/nemotron-3-ultra-550b-a55b:free',
   },
   mistral: {
     key: 'MISTRAL_API_KEY',
@@ -86,24 +88,38 @@ const openAiCompatibleProviders: Partial<Record<AiProvider, { key: string; endpo
 }
 
 const resilienceOrder: AiProvider[] = [
+  'openrouter',
+  'cohere',
+  'cloudflare',
   'groq',
   'gemini',
-  'openrouter',
-  'mistral',
-  'cohere',
-  'nvidia',
-  'cloudflare',
 ]
 
-// Feature profiles keep providers purpose-specific instead of treating every API key as a generic pool.
+// Free-tier routing prioritizes verified $0 providers (excluding paid/EOL providers from auto failover).
 export const AI_PROVIDER_PROFILES = {
-  chat: ['groq', 'gemini', 'openrouter', 'mistral', 'cloudflare'] as AiProvider[],
-  korean: ['gemini', 'groq', 'openrouter', 'mistral'] as AiProvider[],
-  relationshipWriting: ['groq', 'gemini', 'mistral', 'cohere'] as AiProvider[],
-  planning: ['mistral', 'gemini', 'groq', 'cloudflare'] as AiProvider[],
-  safetyReflection: ['groq', 'gemini', 'openrouter'] as AiProvider[],
+  chat: ['openrouter', 'cohere', 'cloudflare', 'groq', 'gemini'] as AiProvider[],
+  korean: ['openrouter', 'cohere', 'cloudflare', 'gemini', 'groq'] as AiProvider[],
+  relationshipWriting: ['openrouter', 'cohere', 'cloudflare', 'groq', 'gemini'] as AiProvider[],
+  planning: ['openrouter', 'cohere', 'cloudflare', 'gemini', 'groq'] as AiProvider[],
+  safetyReflection: ['openrouter', 'cohere', 'cloudflare', 'groq', 'gemini'] as AiProvider[],
   embeddingsOrReranking: ['cohere'] as AiProvider[],
 } as const
+
+export function extractAiJson(raw: string): string {
+  const trimmed = raw.trim()
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)
+  const unwrapped = fenced ? fenced[1].trim() : trimmed
+  if (unwrapped.startsWith('{') || unwrapped.startsWith('[')) {
+    return unwrapped
+  }
+  const objIdx = unwrapped.indexOf('{')
+  const arrIdx = unwrapped.indexOf('[')
+  const start = objIdx === -1 ? arrIdx : arrIdx === -1 ? objIdx : Math.min(objIdx, arrIdx)
+  if (start === -1) return unwrapped
+  const closeChar = unwrapped[start] === '[' ? ']' : '}'
+  const end = unwrapped.lastIndexOf(closeChar)
+  return end > start ? unwrapped.slice(start, end + 1) : unwrapped
+}
 
 function getModel(provider: AiProvider, defaultModel: string) {
   return process.env[`AI_${provider.toUpperCase()}_MODEL`] || defaultModel
@@ -126,12 +142,41 @@ async function callOpenAiCompatible(
   const config = openAiCompatibleProviders[provider]
   if (!config || !process.env[config.key]) throw new Error(`${provider} is not configured`)
 
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${process.env[config.key]}`,
+    'Content-Type': 'application/json',
+  }
+  if (provider === 'openrouter') {
+    headers['HTTP-Referer'] = process.env.NEXT_PUBLIC_APP_URL || 'https://a-little-world-with-us.vercel.app'
+    headers['X-Title'] = 'A Little World With Us'
+    const configured = getModel('openrouter', config.model)
+    const freeCandidates = Array.from(
+      new Set([
+        ...(configured.endsWith(':free') || configured === 'openrouter/free' ? [configured] : []),
+        ...OPENROUTER_FREE_MODELS,
+      ])
+    )
+    let lastError: Error | null = null
+    for (const model of freeCandidates) {
+      const response = await fetchWithTimeout(config.endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ model, messages, max_tokens: maxTokens }),
+      })
+      if (!response.ok) {
+        lastError = new Error(`openrouter request failed with ${response.status}`)
+        continue
+      }
+      const content = getOpenAiContent(await parseJson(response))
+      if (content) return content
+      lastError = new Error('openrouter returned no content')
+    }
+    throw lastError ?? new Error('openrouter request failed')
+  }
+
   const response = await fetchWithTimeout(config.endpoint, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env[config.key]}`,
-      'Content-Type': 'application/json',
-    },
+    headers,
     body: JSON.stringify({ model: getModel(provider, config.model), messages, max_tokens: maxTokens }),
   })
   if (!response.ok) throw new Error(`${provider} request failed with ${response.status}`)

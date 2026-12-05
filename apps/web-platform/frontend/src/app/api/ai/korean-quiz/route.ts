@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import { KOREAN_VOCAB } from '@/data/korean-vocab'
 import { KOREAN_ADVANCED_VOCAB } from '@/data/korean-advanced'
-import { AIProviderError, generateAiResponse } from '@/lib/ai/providers'
+import { AI_PROVIDER_PROFILES, AIProviderError, generateAiResponse } from '@/lib/ai/providers'
 import { logAiUsage } from '@/lib/ai/usage-log'
 import { checkAiUsageLimit, checkRateLimit } from '@/lib/rate-limit'
 
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
     promptLength = prompt.length
     try {
       const result = await generateAiResponse({
-        allowedProviders: ['gemini', 'groq', 'cerebras'],
+        allowedProviders: AI_PROVIDER_PROFILES.korean,
         messages: [
           { role: 'system', content: 'You create accurate, encouraging Korean language exercises. Return JSON only.' },
           { role: 'user', content: prompt },

@@ -38,6 +38,9 @@ export default function GIFPicker({ onGIFSelect, onClose }: GIFPickerProps) {
         : `https://api.giphy.com/v1/gifs/search?api_key=${GIPHY_API_KEY}&q=${encodeURIComponent(query)}&limit=24&rating=g`
 
       const response = await fetch(endpoint)
+      if (!response.ok) {
+        throw new Error(`Giphy returned HTTP ${response.status}`)
+      }
       const data = await response.json() as GiphyResponse
 
       if (data.data) {
@@ -53,25 +56,12 @@ export default function GIFPicker({ onGIFSelect, onClose }: GIFPickerProps) {
       }
     } catch (err) {
       console.error('GIF search error:', err)
-      setError('Failed to load GIFs. Please try again.')
-      // Fallback to mock data if API fails
-      setGifs(getMockGIFs())
+      setError('Failed to load GIFs. Please check your connection and try again.')
+      setGifs([])
     } finally {
       setLoading(false)
     }
   }, [])
-
-  const getMockGIFs = (): GIF[] => {
-    // Mock GIFs for when API is unavailable
-    return [
-      { id: 'mock1', url: 'https://media.giphy.com/media/l3q2zQ6q4F38i/giphy.gif', title: 'Happy' },
-      { id: 'mock2', url: 'https://media.giphy.com/media/3oKIPnAiaMCws8nOsE/giphy.gif', title: 'Love' },
-      { id: 'mock3', url: 'https://media.giphy.com/media/l0HlBO7eyXzSZkJri/giphy.gif', title: 'Funny' },
-      { id: 'mock4', url: 'https://media.giphy.com/media/26tn33aiTIgxJrTEA/giphy.gif', title: 'Cute' },
-      { id: 'mock5', url: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif', title: 'Party' },
-      { id: 'mock6', url: 'https://media.giphy.com/media/3oEjI6SIIHBdRxXI40/giphy.gif', title: 'Wow' },
-    ]
-  }
 
   useEffect(() => {
     searchGIFs('trending')

@@ -3,7 +3,7 @@ import { isSameOriginRequest } from '@/lib/csrf'
 import type { NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { z } from 'zod'
-import { generateAiResponse } from '@/lib/ai/providers'
+import { AI_PROVIDER_PROFILES, generateAiResponse } from '@/lib/ai/providers'
 import { checkRateLimit } from '@/lib/rate-limit'
 import {
   assertAiScope,
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     const generated = await generateAiResponse({ maxTokens: 650, messages: [
       { role: 'system', content: 'Write a warm, concise relationship memory story. Use only the user-selected memory details. Do not invent facts, medical advice, or private details.' },
       { role: 'user', content: `Theme: ${input.theme}\nOptional context: ${input.context ?? 'none'}\nSelected memories:\n${selected}` },
-    ], allowedProviders: ['groq', 'gemini', 'cerebras'] })
+    ], allowedProviders: AI_PROVIDER_PROFILES.relationshipWriting })
     return NextResponse.json({ story: generated.content, provider: generated.provider })
   } catch (error) {
     if (error instanceof PrivacyDeniedError) {

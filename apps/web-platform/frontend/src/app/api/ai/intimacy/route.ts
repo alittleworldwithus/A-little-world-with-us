@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { isSameOriginRequest } from '@/lib/csrf'
 import { z } from 'zod'
-import { generateAiResponse } from '@/lib/ai/providers'
+import { AI_PROVIDER_PROFILES, generateAiResponse } from '@/lib/ai/providers'
 import { createRequestServerClient } from '@/lib/ai/request-client'
 import { resolveCoupleRole } from '@/lib/ai/role-resolver'
 import { assessAdviceSafety, safetySystemInstruction } from '@/lib/ai/safety'
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
       ? 'Respond in English.'
       : 'Respond in Myanmar language by default, while keeping key consent and safety terms clear.'
     const generated = safety.message ? null : await generateAiResponse({
-      allowedProviders: ['cerebras', 'gemini', 'groq'],
+      allowedProviders: AI_PROVIDER_PROFILES.relationshipWriting,
       maxTokens: 650,
       messages: [
         {

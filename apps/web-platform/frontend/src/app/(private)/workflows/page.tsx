@@ -59,13 +59,13 @@ const INITIAL_STAGES: CompanionStage[] = [
     order: 2,
     title: 'Emotional Vector Analysis & Sentiment Mapping',
     category: 'analysis',
-    engine: 'Voyage AI Multimodal Embeddings',
+    engine: 'Cohere Free NLP & Sentiment Analysis',
     description: 'Maps emotional valence, relationship sentiment, and stress indicators.',
     enabled: true,
     status: 'idle',
-    latency: '1.9s',
+    latency: '1.2s',
     config: {
-      embeddingModel: 'voyage-multimodal-3',
+      embeddingModel: 'cohere / command-a-03-2025 (Free)',
       dimensionSize: '1024-dim Vector',
       metricsTracked: 'Valence, Arousal, Empathy score',
       sentimentScale: '5-point continuum',
@@ -95,13 +95,13 @@ const INITIAL_STAGES: CompanionStage[] = [
     order: 4,
     title: 'Empathetic Response Generation',
     category: 'empathy',
-    engine: 'Gemini 2.5 Flash Empathy Engine',
+    engine: 'OpenRouter :free / Cohere / Cloudflare Engine',
     description: 'Synthesizes warm, non-judgmental, and validating relationship reflections.',
     enabled: true,
     status: 'idle',
-    latency: '2.2s',
+    latency: '1.5s',
     config: {
-      model: 'gemini-2.5-flash',
+      model: 'openrouter:free -> cohere -> cloudflare',
       toneGuideline: 'Gentle, attentive, validating',
       safetyGuardrail: 'Zero gaslighting & active listening',
       partnerPerspective: 'Balanced mutual empathy',
@@ -130,11 +130,11 @@ const INITIAL_STAGES: CompanionStage[] = [
     order: 6,
     title: 'Voice Companion Audio Synthesis',
     category: 'audio',
-    engine: 'ElevenLabs Warm Voice Synthesizer',
-    description: 'Produces soft audio whispers and bedtime meditations tailored to your partner.',
+    engine: 'Browser Web Speech Audio (Free)',
+    description: 'Produces calm spoken bedtime meditations and voice playback at zero cost.',
     enabled: true,
     status: 'idle',
-    latency: '2.4s',
+    latency: '0.8s',
     config: {
       voiceTone: 'Warm & Calming (Whisper style)',
       speechRate: '0.92x (Slow & soothing)',
@@ -183,13 +183,14 @@ export default function WorkflowsPage() {
   const [selectedStageId, setSelectedStageId] = useState<string>('stage-1-intake')
   const [isSimulating, setIsSimulating] = useState(false)
   const [simStep, setSimStep] = useState<number>(-1)
+  const [backendBanner, setBackendBanner] = useState<string>('Checking backend health...')
   const [logs, setLogs] = useState<
     Array<{ timestamp: string; stageTitle: string; message: string; type: 'info' | 'success' | 'warn' | 'bypass' }>
   >([
     {
       timestamp: '18:50:00',
       stageTitle: 'COMPANION-CORE',
-      message: 'Emotional Companion Pipeline initialized. Ready for partner mood synchronization.',
+      message: 'Emotional Companion Pipeline initialized. Checking /api/health and /api/ai/usage...',
       type: 'info',
     },
     {
@@ -201,6 +202,27 @@ export default function WorkflowsPage() {
   ])
 
   const terminalEndRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let active = true
+    void (async () => {
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' })
+        if (!active) return
+        if (res.ok) {
+          const data = (await res.json()) as { status?: string; database_configured?: boolean }
+          setBackendBanner(`Health: ${data.status ?? 'ok'} · DB ${data.database_configured ? 'Connected' : 'Unconfigured'}`)
+        } else {
+          setBackendBanner(`Health check returned HTTP ${res.status}`)
+        }
+      } catch {
+        if (active) setBackendBanner('Backend health check unreachable')
+      }
+    })()
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     terminalEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -253,7 +275,22 @@ export default function WorkflowsPage() {
       }))
     )
 
-    addLog('SIMULATOR', 'Initiating live companion pipeline simulation...', 'info')
+    addLog('PREFLIGHT', 'Probing /api/health & /api/ai/usage...', 'info')
+    try {
+      const [hRes, uRes] = await Promise.all([
+        fetch('/api/health', { cache: 'no-store' }),
+        fetch('/api/ai/usage', { cache: 'no-store' }),
+      ])
+      addLog('HEALTH', `/api/health responded HTTP ${hRes.status}`, hRes.ok ? 'success' : 'warn')
+      if (uRes.ok) {
+        const uData = (await uRes.json()) as { active_chains?: { chat_priority?: string[] } }
+        addLog('AI-CHAIN', `Active free chain: ${(uData.active_chains?.chat_priority ?? []).join(' -> ')}`, 'success')
+      } else {
+        addLog('AI-CHAIN', `/api/ai/usage returned HTTP ${uRes.status} (sign in for full telemetry)`, 'warn')
+      }
+    } catch {
+      addLog('PREFLIGHT', 'Network error contacting /api/health', 'warn')
+    }
 
     for (let i = 0; i < stages.length; i++) {
       const current = stages[i]
@@ -319,7 +356,7 @@ export default function WorkflowsPage() {
                 COMPANION PIPELINE
               </span>
               <span className="text-xs text-text-2">
-                Auto-Bypass Routing · Empathy Telemetry
+                {backendBanner} · Auto-Bypass Routing
               </span>
             </div>
             <h1 className="text-2xl font-bold text-text-1" style={{ fontFamily: 'var(--font-display)' }}>

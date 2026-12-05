@@ -6,7 +6,7 @@ const { fetchWithTimeout } = vi.hoisted(() => ({
 
 vi.mock('@/lib/ai/request-client', () => ({ fetchWithTimeout }))
 
-import { generateAiResponse } from './providers'
+import { AI_PROVIDER_PROFILES, extractAiJson, generateAiResponse } from './providers'
 
 describe('Gemini provider request security', () => {
   beforeEach(() => {
@@ -95,6 +95,37 @@ describe('AI provider fallback boundaries', () => {
     expect(result).toEqual({ content: 'Preferred Groq response', provider: 'groq' })
     expect(fetchWithTimeout).toHaveBeenCalledTimes(1)
     expect(fetchWithTimeout.mock.calls[0]?.[0]).toBe('https://api.groq.com/openai/v1/chat/completions')
+  })
+
+  it('uses only :free OpenRouter models and falls back across free models + Cohere', async () => {
+    vi.stubEnv('OPENROUTER_API_KEY', 'test-or-key')
+    vi.stubEnv('COHERE_API_KEY', 'test-cohere-key')
+    vi.stubEnv('AI_OPENROUTER_MODEL', 'openai/gpt-4o-mini')
+
+    fetchWithTimeout
+      .mockResolvedValueOnce(new Response('{}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 429 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        message: { content: [{ text: 'Cohere free fallback response' }] },
+      }), { status: 200 }))
+
+    const result = await generateAiResponse({
+      messages: [{ role: 'user', content: 'Hello' }],
+      allowedProviders: [...AI_PROVIDER_PROFILES.relationshipWriting],
+    })
+
+    expect(result).toEqual({ content: 'Cohere free fallback response', provider: 'cohere' })
+    const firstOrBody = JSON.parse((fetchWithTimeout.mock.calls[0]?.[1] as RequestInit).body as string) as { model: string }
+    expect(firstOrBody.model).toMatch(/:free$/)
+    expect(firstOrBody.model).not.toBe('openai/gpt-4o-mini')
+    expect(AI_PROVIDER_PROFILES.chat).not.toContain('mistral')
+    expect(AI_PROVIDER_PROFILES.chat).not.toContain('nvidia')
+  })
+
+  it('extracts JSON wrapped in markdown fences or prose', () => {
+    const fenced = 'Here is the plan:\n```json\n[{"title":"Dinner"}]\n```\nEnjoy!'
+    expect(extractAiJson(fenced)).toBe('[{"title":"Dinner"}]')
   })
 
 })

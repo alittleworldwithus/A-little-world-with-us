@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { isSameOriginRequest } from '@/lib/csrf'
 import { createServerClient } from '@supabase/ssr'
 import { z } from 'zod'
-import { AIProviderError, generateAiResponse } from '@/lib/ai/providers'
+import { AI_PROVIDER_PROFILES, AIProviderError, generateAiResponse } from '@/lib/ai/providers'
 import { logAiUsage } from '@/lib/ai/usage-log'
 import { checkAiUsageLimit, checkDailyRateLimit } from '@/lib/rate-limit'
 import {
@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
     ].filter(Boolean).join('\\n\\n'))
 
     const result = await generateAiResponse({
-      allowedProviders: ['cerebras', 'gemini', 'groq'],
+      allowedProviders: AI_PROVIDER_PROFILES.safetyReflection,
       messages: [
         { role: 'system', content: systemInstructions },
         { role: 'user', content: retrievedContext },

@@ -29,18 +29,15 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         if (!mounted) return
 
         if (!user) {
-          const isLocalPreview = typeof window !== 'undefined' &&
-            (window.location.hostname === 'localhost' ||
-             window.location.hostname === '127.0.0.1' ||
-             window.location.port === '3000' ||
-             window.location.port === '3007' ||
-             localStorage.getItem('alittleworld_preview_mode') === 'true');
+          const isPreviewMode =
+            typeof window !== 'undefined' &&
+            localStorage.getItem('alittleworld_preview_mode') === 'true'
 
-          if (isLocalPreview) {
-            setAuthError(null);
-            setIsAuth(true);
-            setPairStatus('accepted');
-            return;
+          if (isPreviewMode) {
+            setAuthError(null)
+            setIsAuth(true)
+            setPairStatus('accepted')
+            return
           }
 
           router.replace(session ? '/login?reason=session_expired' : '/login')
@@ -58,16 +55,15 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         }
       } catch (error_) {
         if (mounted) {
-          const isLocalPreview = typeof window !== 'undefined' &&
-            (window.location.hostname === 'localhost' ||
-             window.location.hostname === '127.0.0.1' ||
-             localStorage.getItem('alittleworld_preview_mode') === 'true');
+          const isPreviewMode =
+            typeof window !== 'undefined' &&
+            localStorage.getItem('alittleworld_preview_mode') === 'true'
 
-          if (isLocalPreview) {
-            setAuthError(null);
-            setIsAuth(true);
-            setPairStatus('accepted');
-            return;
+          if (isPreviewMode) {
+            setAuthError(null)
+            setIsAuth(true)
+            setPairStatus('accepted')
+            return
           }
 
           console.error('[auth] session check failed:', error_)
@@ -92,14 +88,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
           if (mounted) setPairStatus('error')
         }
       } else {
-        const isLocalPreview = typeof window !== 'undefined' &&
-          (window.location.hostname === 'localhost' ||
-           window.location.hostname === '127.0.0.1' ||
-           window.location.port === '3000' ||
-           window.location.port === '3007' ||
-           localStorage.getItem('alittleworld_preview_mode') === 'true')
+        const isPreviewMode =
+          typeof window !== 'undefined' &&
+          localStorage.getItem('alittleworld_preview_mode') === 'true'
 
-        if (isLocalPreview) {
+        if (isPreviewMode) {
           setIsAuth(true)
           setPairStatus('accepted')
           return

@@ -5,7 +5,7 @@ import {
   AI_COMPLETION_BUDGET,
   withAiRouteAuth,
 } from '@/lib/ai/route-helpers'
-import { AI_PROVIDER_PROFILES, generateAiResponse } from '@/lib/ai/providers'
+import { AI_PROVIDER_PROFILES, extractAiJson, generateAiResponse } from '@/lib/ai/providers'
 
 // Validation schema
 const recommendPartnersSchema = z.object({
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     })
     let recommendations: z.infer<typeof generatedRecommendationsSchema>
     try {
-      recommendations = generatedRecommendationsSchema.parse(JSON.parse(generated.content))
+      recommendations = generatedRecommendationsSchema.parse(JSON.parse(extractAiJson(generated.content)))
     } catch (error) {
       console.error('AI recommendations response parsing failed:', error)
       return NextResponse.json({ error: 'AI service returned an invalid response.' }, { status: 502 })

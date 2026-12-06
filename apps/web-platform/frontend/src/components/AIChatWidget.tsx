@@ -17,14 +17,17 @@ export default function AIChatWidget() {
     setIsLoading(true)
 
     try {
+      const historyPayload = messages
+        .slice(-6)
+        .filter((m): m is { role: 'user' | 'assistant'; content: string } => m.role === 'user' || m.role === 'assistant')
       const response = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: userMessage }),
+        body: JSON.stringify({ message: userMessage, history: historyPayload }),
       })
 
       const data = await response.json()
-      setMessages(prev => [...prev, { role: 'assistant', content: data.response }])
+      setMessages(prev => [...prev, { role: 'assistant', content: data.response || data.error || 'No response.' }])
     } catch {
       setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I encountered an error.' }])
     } finally {
@@ -70,7 +73,7 @@ export default function AIChatWidget() {
                   <Hand className="h-4 w-4" />
                   <p>Hi! I&apos;m your AI assistant.</p>
                 </div>
-                <p className="mt-2">Ask me about relationship advice, date ideas, or anything else!</p>
+                <p className="mt-2">Ask me about relationship advice, date ideas, or type <code className="text-xs">မှတ်ထား: ...</code> to save a memory!</p>
               </div>
             )}
             {messages.map((msg, i) => (
@@ -97,7 +100,7 @@ export default function AIChatWidget() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
-                placeholder="Ask me anything..."
+                placeholder="Ask anything or type မှတ်ထား: / /teach ..."
                 className="flex-1 px-3 py-2 rounded-lg border border-accent-1/20 bg-card text-text-1 placeholder:text-text-2"
               />
               <button

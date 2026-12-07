@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { AI_PROVIDER_PROFILES, AIProviderError, generateAiResponse } from '@/lib/ai/providers'
 import { logAiUsage } from '@/lib/ai/usage-log'
 import { checkAiUsageLimit, checkRateLimit } from '@/lib/rate-limit'
+import { formatUntrustedSections, UNTRUSTED_CONTEXT_INSTRUCTION } from '@/lib/ai/route-helpers'
 
 const journalReflectSchema = z.object({
   journal_id: z.string().min(1),
@@ -64,8 +65,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Enable AI memory access in privacy settings first.' }, { status: 403 })
     }
 
-    const systemPrompt = 'You are a gentle, caring partner. Reflect briefly on this personal journal entry with empathy. 2-4 sentences. No advice unless asked. No medical or clinical language.'
-    const userPrompt = `Title: ${entry.title}\n\n${entry.description ?? ''}\n\nMood: ${(entry.metadata as { mood_tag?: string } | null)?.mood_tag ?? 'unspecified'}`
+    const systemPrompt = `You are a gentle, caring partner. Reflect briefly on this personal journal entry with empathy. 2-4 sentences. No advice unless asked. No medical or clinical language. ${UNTRUSTED_CONTEXT_INSTRUCTION}`
+    const userPrompt = formatUntrustedSections([
+      ['Title', entry.title],
+      ['Journal Entry', entry.description ?? ''],
+      ['Mood', (entry.metadata as { mood_tag?: string } | null)?.mood_tag ?? 'unspecified'],
+    ])
     const result = await generateAiResponse({
       allowedProviders: AI_PROVIDER_PROFILES.relationshipWriting,
       messages: [

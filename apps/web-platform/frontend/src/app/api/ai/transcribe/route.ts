@@ -3,7 +3,8 @@ import { isSameOriginRequest } from '@/lib/csrf'
 import type { NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { z } from 'zod'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { enforceAiQuota } from '@/lib/ai/route-helpers'
+import { logAiUsage } from '@/lib/ai/usage-log'
 import {
   assertAiScope,
   PrivacyDeniedError,
@@ -28,8 +29,8 @@ export async function POST(request: NextRequest) {
     await assertAiScope(user.id, 'chat')
     if (!process.env.GROQ_API_KEY) return NextResponse.json({ error: 'Voice transcription is not configured yet.' }, { status: 503 })
 
-    const limit = await checkRateLimit(`ai-transcribe:${user.id}`, 5, 60_000)
-    if (!limit.allowed) return NextResponse.json({ error: 'Please wait before transcribing another voice note.' }, { status: 429 })
+    const quotaError = await enforceAiQuota(user.id, 'ai-transcribe', 5)
+    if (quotaError) return quotaError
 
     const form = await request.formData()
     const messageId = messageIdSchema.parse(form.get('messageId'))
@@ -61,6 +62,14 @@ export async function POST(request: NextRequest) {
 
     const { error: updateError } = await supabase.from('messages').update({ transcript }).eq('id', messageId)
     if (updateError) return NextResponse.json({ error: 'Unable to save the transcript.' }, { status: 500 })
+    void logAiUsage({
+      userId: user.id,
+      endpoint: 'transcribe',
+      provider: 'groq',
+      status: 'success',
+      promptLength: audio.size,
+      responseLength: transcript.length,
+    })
     return NextResponse.json({ transcript })
   } catch (error) {
     if (error instanceof PrivacyDeniedError) {

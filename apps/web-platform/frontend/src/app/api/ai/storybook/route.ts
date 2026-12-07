@@ -5,7 +5,10 @@ import { logAiUsage } from '@/lib/ai/usage-log'
 import { AI_PROVIDER_PROFILES, generateAiResponse } from '@/lib/ai/providers'
 import {
   AI_COMPLETION_BUDGET,
+  formatUntrustedSections,
+  loadOptionalMemoriesContext,
   optionalString,
+  UNTRUSTED_CONTEXT_INSTRUCTION,
   withAiRouteAuth,
 } from '@/lib/ai/route-helpers'
 
@@ -20,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
-    return await withAiRouteAuth(async (authReq, { userId }) => {
+    return await withAiRouteAuth(async (authReq, { userId, supabase }) => {
       const body = await authReq.json()
       const validated = storybookSchema.parse(body)
 
@@ -28,14 +31,27 @@ export async function POST(req: NextRequest) {
       const p2 = validated.partner2 || 'Partner B'
       const context = validated.memoryContext || 'A peaceful sunny afternoon walking together hand in hand.'
       const theme = validated.theme
+      const { coupleId, memoriesContext } = await loadOptionalMemoriesContext(
+        supabase,
+        userId,
+        validated.memoryContext || theme,
+        6
+      )
 
-      const prompt = `Write an enchanting, poetic couple storybook chapter about ${p1} and ${p2}.
-Theme: ${theme}.
-Memory context: ${context}.
+      const systemPrompt = `You are a warm, imaginative children's storybook and couple memoir author. Write romantic, gentle, and heartwarming stories. ${UNTRUSTED_CONTEXT_INSTRUCTION}`
+      const prompt = `Write an enchanting, poetic couple storybook chapter.
 Format the output with:
 1. Title
 2. Narrative Story (3-4 paragraphs)
-3. Moral/Heartfelt closing quote.`
+3. Moral/Heartfelt closing quote.
+
+${formatUntrustedSections([
+  ['Partner A', p1],
+  ['Partner B', p2],
+  ['Theme', theme],
+  ['Memory Context', context],
+  ['Permitted Relationship Memories', memoriesContext],
+])}`
 
       const generated = await generateAiResponse({
         allowedProviders: AI_PROVIDER_PROFILES.relationshipWriting,
@@ -43,7 +59,7 @@ Format the output with:
         messages: [
           {
             role: 'system',
-            content: 'You are a warm, imaginative children\'s storybook and couple memoir author. Write romantic, gentle, and heartwarming stories.',
+            content: systemPrompt,
           },
           { role: 'user', content: prompt },
         ],
@@ -60,10 +76,11 @@ Format the output with:
 
       void logAiUsage({
         userId,
+        coupleId,
         endpoint: 'storybook',
         provider: generated.provider,
         status: 'success',
-        promptLength: prompt.length,
+        promptLength: systemPrompt.length + prompt.length,
         responseLength: storyContent.length,
       })
 

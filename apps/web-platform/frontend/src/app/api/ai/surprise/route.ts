@@ -4,7 +4,11 @@ import type { NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { z } from 'zod'
 import { AI_PROVIDER_PROFILES, generateAiResponse } from '@/lib/ai/providers'
-import { checkRateLimit } from '@/lib/rate-limit'
+import {
+  enforceAiQuota,
+  formatUntrustedSections,
+  UNTRUSTED_CONTEXT_INSTRUCTION,
+} from '@/lib/ai/route-helpers'
 import { logAiUsage } from '@/lib/ai/usage-log'
 
 const inputSchema = z.object({
@@ -25,17 +29,24 @@ export async function POST(request: NextRequest) {
     )
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    const limit = await checkRateLimit(`ai-surprise:${user.id}`, 5, 60_000)
-    if (!limit.allowed) return NextResponse.json({ error: 'Please wait before generating more ideas.' }, { status: 429 })
+    const quotaError = await enforceAiQuota(user.id, 'ai-surprise', 5)
+    if (quotaError) return quotaError
 
     const input = inputSchema.parse(await request.json())
+    const systemPrompt = `Suggest thoughtful, realistic surprise ideas for a couple. Use only the details supplied by the user. Return five concise options with a title, why it fits, approximate cost in MMK, and one first step. Never claim to know private facts. Reply in the same language as the user; use Myanmar language by default. ${UNTRUSTED_CONTEXT_INSTRUCTION}`
+    const userPrompt = formatUntrustedSections([
+      ['Occasion', input.occasion],
+      ['Interests', input.interests],
+      ['Budget', input.budget || 'not specified'],
+      ['Optional notes', input.notes || 'none'],
+    ])
     // The user supplied these details directly; privacy scopes govern stored context, not explicit prompts.
     const generated = await generateAiResponse({
       maxTokens: 550,
       allowedProviders: AI_PROVIDER_PROFILES.planning,
       messages: [
-        { role: 'system', content: 'Suggest thoughtful, realistic surprise ideas for a couple. Use only the details supplied by the user. Return five concise options with a title, why it fits, approximate cost in MMK, and one first step. Never claim to know private facts. Reply in the same language as the user; use Myanmar language by default.' },
-        { role: 'user', content: `Occasion: ${input.occasion}\nInterests: ${input.interests}\nBudget: ${input.budget || 'not specified'}\nOptional notes: ${input.notes || 'none'}` },
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
       ],
     })
     void logAiUsage({
@@ -43,7 +54,7 @@ export async function POST(request: NextRequest) {
       endpoint: 'surprise',
       provider: generated.provider,
       status: 'success',
-      promptLength: input.occasion.length + input.interests.length + (input.budget?.length ?? 0) + (input.notes?.length ?? 0),
+      promptLength: systemPrompt.length + userPrompt.length,
       responseLength: generated.content.length,
     })
     return NextResponse.json({ ideas: generated.content, provider: generated.provider })

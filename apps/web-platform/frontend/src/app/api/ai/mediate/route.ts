@@ -7,7 +7,8 @@ import { resolveCoupleRole } from '@/lib/ai/role-resolver'
 import { assessAdviceSafety, safetySystemInstruction } from '@/lib/ai/safety'
 import { HIM_PERSONA } from '@/features/ai-guardian/personas/him-persona'
 import { HER_PERSONA } from '@/features/ai-guardian/personas/her-persona'
-import { checkDailyRateLimit } from '@/lib/rate-limit'
+import { enforceAiQuota, formatUntrustedSections, UNTRUSTED_CONTEXT_INSTRUCTION } from '@/lib/ai/route-helpers'
+import { logAiUsage } from '@/lib/ai/usage-log'
 import { decryptChatMessageServer } from '@/lib/chatEncryptionServer'
 
 const requestSchema = z.object({
@@ -26,10 +27,8 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const input = requestSchema.parse(await request.json())
-    const rateLimit = await checkDailyRateLimit(user.id, 75)
-    if (!rateLimit.allowed) {
-      return NextResponse.json({ error: 'Mediator rate limit exceeded. Try again later.' }, { status: 429 })
-    }
+    const quotaError = await enforceAiQuota(user.id, 'ai-mediate')
+    if (quotaError) return quotaError
 
     const resolved = await resolveCoupleRole(supabase, user.id)
     if (!resolved) {
@@ -78,18 +77,33 @@ export async function POST(request: NextRequest) {
     const language = input.language === 'en'
       ? 'Respond in English.'
       : 'Respond in Myanmar language by default, while keeping key consent and safety terms clear.'
+    const systemInstruction = `${persona} ${safetySystemInstruction('mediator')} ${language} ${UNTRUSTED_CONTEXT_INSTRUCTION}`
+    const untrustedContextBlock = formatUntrustedSections([
+      ['Permitted Short-Lived Context', contextHint],
+      ['User Request', input.message],
+    ])
     const generated = safety.message ? null : await generateAiResponse({
       allowedProviders: AI_PROVIDER_PROFILES.safetyReflection,
       maxTokens: 650,
       messages: [
-        { role: 'system', content: `${persona} ${safetySystemInstruction('mediator')} ${language}` },
-        { role: 'system', content: `Only use this permitted, short-lived context: ${contextHint}` },
-        { role: 'user', content: input.message },
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: untrustedContextBlock },
       ],
     })
     const finalResponse = safety.message ?? generated?.content
     if (!finalResponse) {
       return NextResponse.json({ error: 'Mediator is unavailable.' }, { status: 503 })
+    }
+    if (generated) {
+      void logAiUsage({
+        userId: user.id,
+        coupleId: resolved.coupleId,
+        endpoint: 'mediate',
+        provider: generated.provider,
+        status: 'success',
+        promptLength: systemInstruction.length + untrustedContextBlock.length,
+        responseLength: finalResponse.length,
+      })
     }
 
     const { error: historyError } = await supabase.from('ai_advice_history').insert({

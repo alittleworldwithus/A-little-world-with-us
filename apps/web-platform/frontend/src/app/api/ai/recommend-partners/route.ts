@@ -3,9 +3,13 @@ import { isSameOriginRequest } from '@/lib/csrf'
 import { z } from 'zod'
 import {
   AI_COMPLETION_BUDGET,
+  formatUntrustedSections,
+  loadOptionalMemoriesContext,
+  UNTRUSTED_CONTEXT_INSTRUCTION,
   withAiRouteAuth,
 } from '@/lib/ai/route-helpers'
 import { AI_PROVIDER_PROFILES, extractAiJson, generateAiResponse } from '@/lib/ai/providers'
+import { logAiUsage } from '@/lib/ai/usage-log'
 
 // Validation schema
 const recommendPartnersSchema = z.object({
@@ -23,19 +27,32 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
-    return await withAiRouteAuth(async (req) => {
+    return await withAiRouteAuth(async (req, { userId, supabase }) => {
 
     // 3. Parse and validate request
     const body = await req.json()
     const validated = recommendPartnersSchema.parse(body)
+    const prefsSummary = Object.values(validated.preferences || {}).join(' ')
+    const { coupleId, memoriesContext } = await loadOptionalMemoriesContext(
+      supabase,
+      userId,
+      prefsSummary || 'couple activity',
+      4
+    )
+
+    const systemPrompt = `You are a relationship activity recommender for couples. Recommend 3-5 couple activities based on preferences. Return JSON array with category, name, description, reason. Keep it romantic and practical. Return JSON only. ${UNTRUSTED_CONTEXT_INSTRUCTION}`
+    const userPrompt = `Recommend couple activities using:\n${formatUntrustedSections([
+      ['Preferences', JSON.stringify(validated.preferences || {})],
+      ['Permitted Relationship Memories', memoriesContext],
+    ])}`
 
     // Use AI API for relationship activity recommendations
     const generated = await generateAiResponse({
       allowedProviders: AI_PROVIDER_PROFILES.relationshipWriting,
       maxTokens: AI_COMPLETION_BUDGET,
       messages: [
-        { role: 'system', content: 'You are a relationship activity recommender for couples. Recommend 3-5 couple activities based on preferences. Return JSON array with category, name, description, reason. Keep it romantic and practical. Return JSON only.' },
-        { role: 'user', content: `Recommend couple activities for: ${JSON.stringify(validated.preferences || {})}` },
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
       ],
     })
     let recommendations: z.infer<typeof generatedRecommendationsSchema>
@@ -45,6 +62,16 @@ export async function POST(req: NextRequest) {
       console.error('AI recommendations response parsing failed:', error)
       return NextResponse.json({ error: 'AI service returned an invalid response.' }, { status: 502 })
     }
+
+    void logAiUsage({
+      userId,
+      coupleId,
+      endpoint: 'recommend-partners',
+      provider: generated.provider,
+      status: 'success',
+      promptLength: systemPrompt.length + userPrompt.length,
+      responseLength: generated.content.length,
+    })
 
     return NextResponse.json({ recommendations })
 

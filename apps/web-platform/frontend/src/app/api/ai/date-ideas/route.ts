@@ -3,9 +3,13 @@ import { isSameOriginRequest } from '@/lib/csrf'
 import { z } from 'zod'
 import { filterByPrivacy, PrivacySettingsUnavailableError } from '@/lib/ai/privacy-guard'
 import { AI_PROVIDER_PROFILES, extractAiJson, generateAiResponse } from '@/lib/ai/providers'
+import { logAiUsage } from '@/lib/ai/usage-log'
 import {
   AI_COMPLETION_BUDGET,
+  formatUntrustedSections,
+  loadOptionalMemoriesContext,
   optionalString,
+  UNTRUSTED_CONTEXT_INSTRUCTION,
   withAiRouteAuth,
 } from '@/lib/ai/route-helpers'
 
@@ -27,7 +31,7 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
-    return await withAiRouteAuth(async (req, { userId }) => {
+    return await withAiRouteAuth(async (req, { userId, supabase }) => {
 
     // 3. Parse and validate request
     const body = await req.json()
@@ -49,13 +53,27 @@ export async function POST(req: NextRequest) {
     }
     const location = permitted.location
     const budget = permitted.finance
+    const { coupleId, memoriesContext } = await loadOptionalMemoriesContext(
+      supabase,
+      userId,
+      [location, validated.interests].filter(Boolean).join(' ') || 'date',
+      4
+    )
+
+    const systemPrompt = `Generate 5 creative date ideas. Return JSON array with title, description, estimatedCost, duration. Be romantic and practical. Return JSON only. ${UNTRUSTED_CONTEXT_INSTRUCTION}`
+    const userPrompt = formatUntrustedSections([
+      ['Budget', budget || 'not specified'],
+      ['Location', location || 'not specified'],
+      ['Interests', validated.interests || 'not specified'],
+      ['Permitted Relationship Memories', memoriesContext],
+    ])
 
     const generated = await generateAiResponse({
       allowedProviders: AI_PROVIDER_PROFILES.planning,
       maxTokens: AI_COMPLETION_BUDGET,
       messages: [
-        { role: 'system', content: 'Generate 5 creative date ideas. Return JSON array with title, description, estimatedCost, duration. Be romantic and practical. Return JSON only.' },
-        { role: 'user', content: `Budget: ${budget || 'not specified'}\\nLocation: ${location || 'not specified'}\\nInterests: ${validated.interests || 'not specified'}` },
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
       ],
     })
     let dateIdeas: z.infer<typeof generatedDateIdeasSchema>
@@ -65,6 +83,16 @@ export async function POST(req: NextRequest) {
       console.error('Date ideas AI response parsing failed:', error)
       return NextResponse.json({ error: 'AI service returned an invalid response.' }, { status: 502 })
     }
+
+    void logAiUsage({
+      userId,
+      coupleId,
+      endpoint: 'date-ideas',
+      provider: generated.provider,
+      status: 'success',
+      promptLength: systemPrompt.length + userPrompt.length,
+      responseLength: generated.content.length,
+    })
 
     return NextResponse.json({ dateIdeas })
 

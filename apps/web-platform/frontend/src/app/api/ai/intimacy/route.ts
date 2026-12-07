@@ -7,7 +7,8 @@ import { resolveCoupleRole } from '@/lib/ai/role-resolver'
 import { assessAdviceSafety, safetySystemInstruction } from '@/lib/ai/safety'
 import { HIM_PERSONA } from '@/features/ai-guardian/personas/him-persona'
 import { HER_PERSONA } from '@/features/ai-guardian/personas/her-persona'
-import { checkDailyRateLimit } from '@/lib/rate-limit'
+import { enforceAiQuota, formatUntrustedSections, UNTRUSTED_CONTEXT_INSTRUCTION } from '@/lib/ai/route-helpers'
+import { logAiUsage } from '@/lib/ai/usage-log'
 import { decryptChatMessageServer } from '@/lib/chatEncryptionServer'
 import type { IntimacyRiskLevel } from '@/features/ai-guardian/intimacy-context'
 
@@ -27,10 +28,8 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const input = requestSchema.parse(await request.json())
-    const rateLimit = await checkDailyRateLimit(user.id, 75)
-    if (!rateLimit.allowed) {
-      return NextResponse.json({ error: 'Intimacy advice rate limit exceeded. Try again later.' }, { status: 429 })
-    }
+    const quotaError = await enforceAiQuota(user.id, 'ai-intimacy')
+    if (quotaError) return quotaError
 
     const resolved = await resolveCoupleRole(supabase, user.id)
     if (!resolved) {
@@ -79,20 +78,35 @@ export async function POST(request: NextRequest) {
     const language = input.language === 'en'
       ? 'Respond in English.'
       : 'Respond in Myanmar language by default, while keeping key consent and safety terms clear.'
+    const systemInstruction = `${persona} ${safetySystemInstruction('intimacy')} ${language} Never produce graphic sexual content. ${UNTRUSTED_CONTEXT_INSTRUCTION}`
+    const untrustedContextBlock = formatUntrustedSections([
+      ['Permitted Short-Lived Context', contextHint],
+      ['User Question', input.message],
+    ])
     const generated = safety.message ? null : await generateAiResponse({
       allowedProviders: AI_PROVIDER_PROFILES.relationshipWriting,
       maxTokens: 650,
       messages: [
         {
           role: 'system',
-          content: `${persona} ${safetySystemInstruction('intimacy')} ${language} Never produce graphic sexual content.`,
+          content: systemInstruction,
         },
-        { role: 'system', content: `Only use this permitted, short-lived context: ${contextHint}` },
-        { role: 'user', content: input.message },
+        { role: 'user', content: untrustedContextBlock },
       ],
     })
     const response = safety.message ?? generated?.content
     if (!response) return NextResponse.json({ error: 'Intimacy guidance is unavailable.' }, { status: 503 })
+    if (generated) {
+      void logAiUsage({
+        userId: user.id,
+        coupleId: resolved.coupleId,
+        endpoint: 'intimacy',
+        provider: generated.provider,
+        status: 'success',
+        promptLength: systemInstruction.length + untrustedContextBlock.length,
+        responseLength: response.length,
+      })
+    }
 
     const { error: historyError } = await supabase.from('ai_advice_history').insert({
       couple_id: resolved.coupleId,

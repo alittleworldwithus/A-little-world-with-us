@@ -4,7 +4,12 @@ import type { NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { z } from 'zod'
 import { AI_PROVIDER_PROFILES, generateAiResponse } from '@/lib/ai/providers'
-import { checkRateLimit } from '@/lib/rate-limit'
+import {
+  enforceAiQuota,
+  formatUntrustedSections,
+  UNTRUSTED_CONTEXT_INSTRUCTION,
+} from '@/lib/ai/route-helpers'
+import { logAiUsage } from '@/lib/ai/usage-log'
 import {
   assertAiScope,
   PrivacyDeniedError,
@@ -22,16 +27,30 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     await assertAiScope(user.id, 'memories')
     const input = schema.parse(await request.json())
-    const limit = await checkRateLimit(`ai-curate:${user.id}`, 5, 60_000)
-    if (!limit.allowed) return NextResponse.json({ error: 'Please wait before generating another story.' }, { status: 429 })
+    const quotaError = await enforceAiQuota(user.id, 'ai-curate', 5)
+    if (quotaError) return quotaError
     const { data: memories, error } = await supabase.from('memories').select('title,caption,description,date,category').in('id', input.memoryIds).order('date', { ascending: true })
     if (error) throw error
     if (!memories?.length) return NextResponse.json({ error: 'Select memories from your shared collection first.' }, { status: 400 })
     const selected = memories.map((memory) => `- ${memory.date}: ${memory.title ?? memory.caption ?? 'Untitled'} (${memory.category})${memory.description ? ` — ${memory.description}` : ''}`).join('\n')
+    const systemPrompt = `Write a warm, concise relationship memory story. Use only the user-selected memory details. Do not invent facts, medical advice, or private details. ${UNTRUSTED_CONTEXT_INSTRUCTION}`
+    const userPrompt = formatUntrustedSections([
+      ['Theme', input.theme],
+      ['Optional Context', input.context ?? 'none'],
+      ['Selected Memories', selected],
+    ])
     const generated = await generateAiResponse({ maxTokens: 650, messages: [
-      { role: 'system', content: 'Write a warm, concise relationship memory story. Use only the user-selected memory details. Do not invent facts, medical advice, or private details.' },
-      { role: 'user', content: `Theme: ${input.theme}\nOptional context: ${input.context ?? 'none'}\nSelected memories:\n${selected}` },
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
     ], allowedProviders: AI_PROVIDER_PROFILES.relationshipWriting })
+    void logAiUsage({
+      userId: user.id,
+      endpoint: 'curate',
+      provider: generated.provider,
+      status: 'success',
+      promptLength: systemPrompt.length + userPrompt.length,
+      responseLength: generated.content.length,
+    })
     return NextResponse.json({ story: generated.content, provider: generated.provider })
   } catch (error) {
     if (error instanceof PrivacyDeniedError) {

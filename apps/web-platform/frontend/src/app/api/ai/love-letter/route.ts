@@ -5,7 +5,10 @@ import { logAiUsage } from '@/lib/ai/usage-log'
 import { AI_PROVIDER_PROFILES, generateAiResponse } from '@/lib/ai/providers'
 import {
   AI_COMPLETION_BUDGET,
+  formatUntrustedSections,
+  loadOptionalMemoriesContext,
   optionalString,
+  UNTRUSTED_CONTEXT_INSTRUCTION,
   withAiRouteAuth,
 } from '@/lib/ai/route-helpers'
 
@@ -21,29 +24,44 @@ export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
-    return await withAiRouteAuth(async (req, { userId }) => {
+    return await withAiRouteAuth(async (req, { userId, supabase }) => {
 
     // 3. Parse and validate request
     const body = await req.json()
     const validated = loveLetterSchema.parse(body)
-    // The user supplied these details directly; privacy scopes govern stored context, not explicit prompts.
+    const { coupleId, memoriesContext } = await loadOptionalMemoriesContext(
+      supabase,
+      userId,
+      validated.specialMemories || validated.partnerName || 'love',
+      5
+    )
+
+    const systemPrompt = `Write a heartfelt love letter. Return as plain text. Be romantic, sincere, and personal. ${UNTRUSTED_CONTEXT_INSTRUCTION}`
+    const userPrompt = `Write a romantic love letter using the untrusted details below:\n${formatUntrustedSections([
+      ['Recipient', validated.partnerName || 'My Love'],
+      ['Relationship Length', validated.relationshipLength || 'not specified'],
+      ['Special Memories', validated.specialMemories || 'none provided'],
+      ['Tone', validated.tone || 'warm and sincere'],
+      ['Permitted Relationship Memories', memoriesContext],
+    ])}`
 
     const generated = await generateAiResponse({
       allowedProviders: AI_PROVIDER_PROFILES.relationshipWriting,
       maxTokens: AI_COMPLETION_BUDGET,
       messages: [
-        { role: 'system', content: 'Write a heartfelt love letter. Return as plain text. Be romantic, sincere, and personal.' },
-        { role: 'user', content: `Write a love letter to ${validated.partnerName || 'My Love'}. Relationship: ${validated.relationshipLength || 'not specified'}. Memories: ${validated.specialMemories || 'none provided'}. Tone: ${validated.tone || 'warm and sincere'}` },
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
       ],
     })
     const loveLetter = generated.content
 
     void logAiUsage({
       userId,
+      coupleId,
       endpoint: 'love-letter',
       provider: generated.provider,
       status: 'success',
-      promptLength: (validated.partnerName?.length ?? 0) + (validated.relationshipLength?.length ?? 0) + (validated.specialMemories?.length ?? 0) + (validated.tone?.length ?? 0),
+      promptLength: systemPrompt.length + userPrompt.length,
       responseLength: loveLetter.length,
     })
 

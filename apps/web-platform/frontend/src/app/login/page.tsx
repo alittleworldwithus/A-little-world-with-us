@@ -58,7 +58,7 @@ export default function LoginPage() {
           </p>
         )}
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
+      <form method="post" className="space-y-4" onSubmit={handleSubmit}>
           <label htmlFor="email" className="sr-only">
             Email address
           </label>

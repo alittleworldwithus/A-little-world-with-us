@@ -37,6 +37,7 @@ import { isSupabaseConfigured, type Memory, supabase } from '@/lib/supabase'
 import ExplicitAdviceControl from '@/features/ai-guardian/ExplicitAdviceControl'
 import { validateUpload } from '@/lib/upload-validation'
 import { downloadAndDecrypt, encryptAndUpload, getCachedDecryptedUrl } from '@/lib/mediaEncryption'
+import { withTimeout } from '@/lib/with-timeout'
 
 const MemoryCurationAI = dynamic(
   () => import('@/features/memories/MemoryCurationAI'),
@@ -199,14 +200,22 @@ function MemoriesPageContent() {
         return
       }
 
-      const legacyIndexResponse = await fetch('/api/memories/index-legacy-gallery', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({}),
-      })
-      if (!legacyIndexResponse.ok) {
-        const legacyIndexBody = (await legacyIndexResponse.json().catch(() => ({}))) as { error?: string }
-        console.warn('Legacy Gallery indexing was not completed:', legacyIndexBody.error ?? legacyIndexResponse.status)
+      try {
+        const legacyIndexResponse = await withTimeout(
+          fetch('/api/memories/index-legacy-gallery', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({}),
+          }),
+          5000,
+          'Legacy gallery indexing timed out.'
+        )
+        if (!legacyIndexResponse.ok) {
+          const legacyIndexBody = (await legacyIndexResponse.json().catch(() => ({}))) as { error?: string }
+          console.warn('Legacy Gallery indexing was not completed:', legacyIndexBody.error ?? legacyIndexResponse.status)
+        }
+      } catch (legacyIndexError) {
+        console.warn('Legacy Gallery indexing was skipped:', legacyIndexError)
       }
 
       const { data, error: memoriesError } = await supabase

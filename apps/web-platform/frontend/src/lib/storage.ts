@@ -36,7 +36,13 @@ export async function listGalleryImages(coupleId: string, bucket = 'gallery'): P
   const ownerIds = [link.inviter_id, link.accepted_by]
   const folders = await Promise.all(ownerIds.map(async (ownerId) => {
     const { data, error } = await supabase.storage.from(bucket).list(ownerId, { limit: 100, offset: 0, sortBy: { column: 'created_at', order: 'desc' } })
-    if (error) throw error
+    // A couple can legitimately have no legacy gallery folder yet. Supabase
+    // reports that as an object-not-found error; treat it as an empty folder so
+    // one missing legacy object does not break the whole gallery page.
+    if (error) {
+      if (/object not found|not found/i.test(error.message)) return []
+      throw error
+    }
     return (data ?? []).filter((item) => item.name && !item.metadata?.isFolder).map((item) => {
       const path = `${ownerId}/${item.name}`
       return { id: item.id ?? path, name: item.name, path, ownerId, mimeType: guessMimeTypeFromPath(item.name), url: '', created_at: item.created_at ?? new Date().toISOString() }

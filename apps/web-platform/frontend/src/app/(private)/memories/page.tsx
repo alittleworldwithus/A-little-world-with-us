@@ -234,7 +234,12 @@ function MemoriesPageContent() {
           const memoryMetadata = (memory as Memory & { metadata?: Record<string, unknown> | null }).metadata
           const legacyGalleryPath = typeof memoryMetadata?.legacy_gallery_path === 'string' ? memoryMetadata.legacy_gallery_path : null
           if (legacyGalleryPath && memoryMetadata?.legacy_gallery_bucket === 'gallery' && link?.couple_id) {
-            const displayUrl = await getCachedDecryptedUrl(link.couple_id, 'gallery', legacyGalleryPath, memory.mime_type || 'image/jpeg')
+            let displayUrl = ''
+            try {
+              displayUrl = await getCachedDecryptedUrl(link.couple_id, 'gallery', legacyGalleryPath, memory.mime_type || 'image/jpeg')
+            } catch (mediaError) {
+              console.warn('[memories] unavailable legacy media:', legacyGalleryPath, mediaError)
+            }
             return { ...memory, displayUrl, mime_type: memory.mime_type }
           }
           if (provider === 'google_drive' && driveFileId) {
@@ -261,7 +266,12 @@ function MemoriesPageContent() {
           }
 
           const mimeType = memory.mime_type || 'image/jpeg'
-          const displayUrl = await getCachedDecryptedUrl(link.couple_id, 'memories', path, mimeType)
+          let displayUrl = ''
+          try {
+            displayUrl = await getCachedDecryptedUrl(link.couple_id, 'memories', path, mimeType)
+          } catch (mediaError) {
+            console.warn('[memories] unavailable media:', path, mediaError)
+          }
           return {
             ...memory,
             category: memory.category ?? 'favorite',

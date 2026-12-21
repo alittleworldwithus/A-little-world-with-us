@@ -13,6 +13,7 @@ import {
   saveOnboardingData,
   type OnboardingData,
 } from '@/lib/onboarding'
+import { withTimeout } from '@/lib/with-timeout'
 
 const TOTAL_STEPS = 6
 
@@ -21,6 +22,7 @@ export default function OnboardingWizard() {
   const [currentStep, setCurrentStep] = useState(1)
   const [completedSteps, setCompletedSteps] = useState<number[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   // Form data
@@ -28,6 +30,7 @@ export default function OnboardingWizard() {
 
   const loadProgress = useCallback(async () => {
     try {
+      setLoadError(null)
       // Check cookie first for faster redirect
       const onboardingCookie = document.cookie
         .split('; ')
@@ -39,7 +42,7 @@ export default function OnboardingWizard() {
         return
       }
 
-      const progress = await getOnboardingProgress()
+      const progress = await withTimeout(getOnboardingProgress(), 8_000, 'Unable to load onboarding. Please try again.')
       if (progress) {
         setCurrentStep(progress.data.current_step ?? 1)
         setCompletedSteps(progress.data.completed_steps ?? [])
@@ -53,6 +56,7 @@ export default function OnboardingWizard() {
       }
     } catch (error) {
       console.error('Failed to load onboarding progress:', error)
+      setLoadError(error instanceof Error ? error.message : 'Unable to load onboarding. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -127,6 +131,17 @@ export default function OnboardingWizard() {
           <p className="text-text-2">Loading...</p>
         </div>
       </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-bg to-soft-tint p-4">
+        <div role="alert" className="max-w-md rounded-panel border border-accent-1/20 bg-card p-6 text-center shadow-xl">
+          <p className="text-sm text-error">{loadError}</p>
+          <button type="button" onClick={() => { setLoading(true); void loadProgress() }} className="mt-4 rounded-btn bg-accent-1 px-4 py-2 text-sm font-semibold text-white">Retry</button>
+        </div>
+      </main>
     )
   }
 

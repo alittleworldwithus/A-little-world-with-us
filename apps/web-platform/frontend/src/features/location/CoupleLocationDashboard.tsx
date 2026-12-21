@@ -8,6 +8,7 @@ import EmergencySOS from '@/features/location/EmergencySOS'
 import { resolveSos } from '@/services/safety-sos'
 import { createCheckin, type SafetyCheckin } from '@/services/safety-checkins'
 import dynamic from 'next/dynamic'
+import { withTimeout } from '@/lib/with-timeout'
 
 const PairLocationMap = dynamic(() => import('@/features/location/PairLocationMap'), { ssr: false, loading: () => <div className="flex h-[430px] items-center justify-center rounded-btn bg-soft-tint text-sm text-text-2">Loading map…</div> })
 
@@ -60,16 +61,21 @@ export default function CoupleLocationDashboard() {
 
   const load = useCallback(async () => {
     setLoading(true); setError(null)
-    const { data: authData } = await supabase.auth.getUser()
-    const user = authData.user
-    if (!user) { router.push('/login'); return }
-    setAuthUserId(user.id)
+    try {
+      const { data: authData } = await withTimeout(supabase.auth.getUser(), 8_000, 'Unable to verify your session right now.')
+      const user = authData.user
+      if (!user) { router.push('/login'); return }
+      setAuthUserId(user.id)
 
-    const { data: link, error: linkError } = await supabase.from('couple_links').select('inviter_id, accepted_by, couple_id').or(`inviter_id.eq.${user.id},accepted_by.eq.${user.id}`).eq('status', 'accepted').maybeSingle()
+    const { data: link, error: linkError } = await withTimeout(
+      Promise.resolve(supabase.from('couple_links').select('inviter_id, accepted_by, couple_id').or(`inviter_id.eq.${user.id},accepted_by.eq.${user.id}`).eq('status', 'accepted').maybeSingle()),
+      8_000,
+      'Unable to load the couple link right now.'
+    )
     if (linkError || !link?.accepted_by || !link.couple_id) { setError('No accepted linked partner is available yet.'); setLoading(false); return }
     // Both accepted couple members can access and sync location
     const userIds = [link.inviter_id, link.accepted_by]
-    const [profilesResult, locationResult, historyResult, alertsResult, placesResult, callsResult, checkinsResult, geofenceEventsResult, aggregatedResult] = await Promise.all([
+    const [profilesResult, locationResult, historyResult, alertsResult, placesResult, callsResult, checkinsResult, geofenceEventsResult, aggregatedResult] = await withTimeout(Promise.all([
       supabase.from('profiles').select('id,email,full_name,avatar_url').in('id', userIds),
       supabase.from('user_locations').select('*').eq('couple_id', link.couple_id).in('user_id', userIds),
       supabase.from('location_history').select('id,user_id,latitude,longitude,accuracy,captured_at').eq('couple_id', link.couple_id).gte('captured_at', new Date(Date.now() - 7 * 86400000).toISOString()).order('captured_at', { ascending: false }).limit(1500),
@@ -79,7 +85,7 @@ export default function CoupleLocationDashboard() {
       supabase.from('safety_checkins').select('*').eq('couple_id', link.couple_id).order('created_at', { ascending: false }).limit(20),
       supabase.from('geofence_events').select('id,saved_place_id,user_id,event_type,latitude,longitude,occurred_at,notified').eq('couple_id', link.couple_id).order('occurred_at', { ascending: false }).limit(50),
       supabase.from('location_history_aggregated').select('*').order('points', { ascending: false }).limit(30),
-    ])
+    ]), 12_000, 'Location data took too long to load.')
     if (profilesResult.error || locationResult.error || historyResult.error || alertsResult.error || placesResult.error || callsResult.error || checkinsResult.error || geofenceEventsResult.error) { setError(profilesResult.error?.message || locationResult.error?.message || historyResult.error?.message || alertsResult.error?.message || placesResult.error?.message || callsResult.error?.message || checkinsResult.error?.message || geofenceEventsResult.error?.message || 'Unable to load location data.'); setLoading(false); return }
     setProfiles((profilesResult.data ?? []) as Profile[])
     setLocations((locationResult.data ?? []) as LocationRow[])
@@ -91,7 +97,11 @@ export default function CoupleLocationDashboard() {
     setGeofenceEvents((geofenceEventsResult.data ?? []) as GeofenceEvent[])
     if (aggregatedResult.data) setAggregated(aggregatedResult.data as AggregatedLocation[])
     setSelectedUser((current) => current && userIds.includes(current) ? current : user.id)
-    setLoading(false)
+      setLoading(false)
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load location data.')
+      setLoading(false)
+    }
   }, [router])
 
   const syncBrowserLocation = useCallback(async (isMounted = true) => {

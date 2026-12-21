@@ -31,10 +31,17 @@ export default function GalleryContent() {
     try {
       setLoading(true)
       const items = await listGalleryImages(activeCoupleId)
-      const decryptedItems = await Promise.all(items.map(async (item) => ({
-        ...item,
-        url: await getDecryptedObjectUrl(activeCoupleId, 'gallery', item.path, item.mimeType),
-      })))
+      const decryptedItems = (await Promise.all(items.map(async (item) => {
+        try {
+          return {
+            ...item,
+            url: await getDecryptedObjectUrl(activeCoupleId, 'gallery', item.path, item.mimeType),
+          }
+        } catch (itemError) {
+          console.warn('[gallery] skipping unavailable legacy image:', item.path, itemError)
+          return null
+        }
+      }))).filter((item): item is GalleryImage => item !== null)
       imagesRef.current.forEach((image) => revokeDecryptedUrl('gallery', image.path))
       imagesRef.current = decryptedItems
       setImages(decryptedItems)

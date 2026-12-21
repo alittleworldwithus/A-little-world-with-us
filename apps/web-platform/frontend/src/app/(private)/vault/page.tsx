@@ -17,6 +17,7 @@ import { getCoupleStatus } from '@/lib/couples'
 import { getCurrentUserId, insertRow, type VaultItem } from '@/lib/supabase'
 import { supabase } from '@/lib/supabase'
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
+import { withTimeout } from '@/lib/with-timeout'
 
 const VAULT_CATEGORIES = ['all', 'private', 'celebration', 'ritual', 'travel'] as const
 type VaultCategory = (typeof VAULT_CATEGORIES)[number]
@@ -367,13 +368,17 @@ function VaultPageContent() {
     let active = true
     const checkAuth = async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { user } } = await withTimeout(supabase.auth.getUser(), 8_000, t('Vault.unableAuth'))
         if (!active) return
         if (!user) {
           router.push('/login')
           return
         }
-        const [currentUserId, coupleStatus] = await Promise.all([getCurrentUserId(), getCoupleStatus()])
+        const [currentUserId, coupleStatus] = await withTimeout(
+          Promise.all([getCurrentUserId(), getCoupleStatus()]),
+          8_000,
+          t('Vault.unableAuth')
+        )
         if (!active) return
         setUserId(currentUserId)
         setCoupleId(coupleStatus.status === 'accepted' ? coupleStatus.couple?.id ?? null : null)

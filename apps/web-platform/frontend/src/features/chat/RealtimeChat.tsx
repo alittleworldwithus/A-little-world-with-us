@@ -894,7 +894,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
           </div>
           <h3 className="text-lg font-bold text-text-1">Start Your Story Together</h3>
           <p className="mt-2 text-xs leading-relaxed text-text-2">
-            Link with your partner to unlock end-to-end encrypted private chat, voice notes, live photo exchange, and shared memories.
+            Link with your partner to unlock private chat with client-side encrypted message storage, voice notes, live photo exchange, and shared memories.
           </p>
           <Link
             href="/settings"

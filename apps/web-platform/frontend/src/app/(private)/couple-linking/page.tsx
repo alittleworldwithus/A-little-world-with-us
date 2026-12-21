@@ -8,6 +8,7 @@ import { acceptPairInvite, createPairInvite, getPairStatus, type CoupleLinkStatu
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { withTimeout } from '@/lib/with-timeout'
 
 type PageState = 'loading' | 'linked' | 'pending' | 'create' | 'error'
 
@@ -25,7 +26,7 @@ export default function CoupleLinkingPage() {
 
   const checkLinkStatus = useCallback(async () => {
     try {
-      const status = await getPairStatus()
+      const status = await withTimeout(getPairStatus(), 8_000, t('CoupleLink.checkError'))
       if (status) {
         setInviteCode(status.inviteCode ?? '')
         setLastStatusUpdatedAt((current) => current ?? new Date().toISOString())

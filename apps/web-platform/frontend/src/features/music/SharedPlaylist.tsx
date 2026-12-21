@@ -5,6 +5,7 @@ import { CalendarHeart, Loader2, Trash2, X } from 'lucide-react'
 import { AnimatedIcon } from '@/components/ui/animated-icon'
 import { getCoupleStatus } from '@/lib/couples'
 import { supabase } from '@/lib/supabase'
+import { withTimeout } from '@/lib/with-timeout'
 import YouTubePlayer from './YouTubePlayer'
 import type { SharedPlaylistSong } from './music-types'
 
@@ -78,11 +79,15 @@ export default function SharedPlaylist({ coupleId: requestedCoupleId, realtime, 
   const previewId = useMemo(() => parseYouTubeId(url), [url])
 
   const loadPlaylist = useCallback(async (targetCoupleId: string) => {
-    const { data, error: queryError } = await supabase
-      .from('shared_playlist')
-      .select('id,couple_id,added_by,provider,external_id,title,artist,album,thumbnail_url,source_url,duration_seconds,why_added,position,is_anniversary_song,created_at,updated_at')
-      .eq('couple_id', targetCoupleId)
-      .order('position', { ascending: true })
+    const { data, error: queryError } = await withTimeout(
+      Promise.resolve(supabase
+        .from('shared_playlist')
+        .select('id,couple_id,added_by,provider,external_id,title,artist,album,thumbnail_url,source_url,duration_seconds,why_added,position,is_anniversary_song,created_at,updated_at')
+        .eq('couple_id', targetCoupleId)
+        .order('position', { ascending: true })),
+      8_000,
+      'Unable to load your shared playlist right now.'
+    )
     if (queryError) throw queryError
     setPlaylist((data ?? []).map((row) => toTrack(row as Record<string, unknown>)))
   }, [])
@@ -91,9 +96,9 @@ export default function SharedPlaylist({ coupleId: requestedCoupleId, realtime, 
     try {
       setLoading(true)
       setError(null)
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await withTimeout(supabase.auth.getUser(), 8_000, 'Unable to verify your session right now.')
       setUserId(user?.id ?? null)
-      const status = requestedCoupleId ? null : await getCoupleStatus()
+      const status = requestedCoupleId ? null : await withTimeout(getCoupleStatus(), 8_000, 'Unable to check the couple link right now.')
       const targetCoupleId = requestedCoupleId ?? status?.couple?.id ?? null
       if (!targetCoupleId) {
         setCoupleId(null)
@@ -104,7 +109,11 @@ export default function SharedPlaylist({ coupleId: requestedCoupleId, realtime, 
       await loadPlaylist(targetCoupleId)
       if (status?.couple) setAnniversary(status.couple.anniversary ?? '')
       else {
-        const { data: couple, error: coupleError } = await supabase.from('couples').select('anniversary').eq('id', targetCoupleId).single()
+        const { data: couple, error: coupleError } = await withTimeout(
+          Promise.resolve(supabase.from('couples').select('anniversary').eq('id', targetCoupleId).single()),
+          8_000,
+          'Unable to load couple details right now.'
+        )
         if (coupleError) throw coupleError
         setAnniversary(couple?.anniversary ?? '')
       }
@@ -199,6 +208,7 @@ export default function SharedPlaylist({ coupleId: requestedCoupleId, realtime, 
   }
 
   if (loading) return <div className={`flex items-center justify-center gap-2 rounded-panel border border-accent-1/20 bg-card p-8 text-sm text-text-2 ${className}`}><Loader2 className="icon-pulse-soft h-4 w-4 animate-spin" /> Loading your playlist…</div>
+  if (error && !coupleId) return <div className={`space-y-3 rounded-panel border border-red-400/30 bg-red-500/10 p-6 text-sm text-red-100 ${className}`} role="alert"><p>{error}</p><button type="button" onClick={() => void load()} className="rounded-btn border border-red-300/30 px-3 py-2 text-xs font-medium">Retry</button></div>
   if (!coupleId) return <div className={`rounded-panel border border-accent-1/20 bg-card p-6 text-sm text-text-2 ${className}`}>Link your partner to start a shared playlist.</div>
 
   return (

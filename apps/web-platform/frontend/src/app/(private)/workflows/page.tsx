@@ -172,7 +172,7 @@ const INITIAL_STAGES: CompanionStage[] = [
     config: {
       destination: 'Shared Couple Feed & Telegram Bot',
       digestFormat: '3-bullet reflection + Audio card',
-      encryption: 'End-to-End Vault Keyed',
+      encryption: 'Client-side vault key protected',
     },
     icon: Send,
   },

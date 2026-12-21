@@ -8,7 +8,7 @@ import { isSameOriginRequest } from '@/lib/csrf'
 
 const SALT_ROUNDS = 10
 const pinRequestSchema = z.object({
-  action: z.enum(['hash', 'verify', 'remove', 'status']),
+  action: z.enum(['hash', 'verify', 'remove', 'status', 'request-reset', 'hash-recovery']),
   pin: z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits').optional(),
   currentPin: z.string().regex(/^\d{4,6}$/, 'Current PIN must be 4 to 6 digits').optional(),
 })
@@ -31,6 +31,16 @@ export async function POST(req: NextRequest) {
 
     const { action, pin, currentPin } = pinRequestSchema.parse(await req.json())
 
+    if (action === 'request-reset') {
+      if (!user.email) return NextResponse.json({ error: 'No account email is available.' }, { status: 400 })
+      const origin = req.headers.get('origin') || process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin
+      const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+        redirectTo: `${origin}/settings?pinRecovery=1`,
+      })
+      if (error) return NextResponse.json({ error: 'Unable to send the PIN recovery email.' }, { status: 500 })
+      return NextResponse.json({ success: true })
+    }
+
     if ((action === 'hash' || action === 'verify') && !pin) {
       return NextResponse.json({ error: 'PIN is required' }, { status: 400 })
     }
@@ -47,6 +57,27 @@ export async function POST(req: NextRequest) {
       }
 
       return NextResponse.json({ hasPIN: Boolean(data?.lock_pin_hash) })
+    }
+
+    if (action === 'hash-recovery') {
+      if (!pin) return NextResponse.json({ error: 'PIN is required' }, { status: 400 })
+      const { data: claimsData, error: claimsError } = await supabase.auth.getClaims()
+      const amr = claimsData?.claims?.amr
+      const isRecoverySession = Array.isArray(amr) && amr.some((entry) =>
+        typeof entry === 'object' && entry !== null && 'method' in entry && entry.method === 'recovery'
+      )
+      if (claimsError || !isRecoverySession) {
+        return NextResponse.json({ error: 'Open the recovery link from your account email before setting a new PIN.' }, { status: 403 })
+      }
+      const rateLimitResult = await checkRateLimit(`pin-recovery:${user.id}`, 3, 60000)
+      if (!rateLimitResult.allowed) return NextResponse.json({ error: 'Too many PIN recovery attempts. Try again later.' }, { status: 429 })
+      const hashedPin = await bcrypt.hash(pin, SALT_ROUNDS)
+      const { error } = await supabase.from('user_settings').upsert(
+        { user_id: user.id, lock_pin_hash: hashedPin },
+        { onConflict: 'user_id' }
+      )
+      if (error) return NextResponse.json({ error: 'Failed to reset PIN.' }, { status: 500 })
+      return NextResponse.json({ success: true })
     }
 
     if (action === 'remove' || action === 'hash') {

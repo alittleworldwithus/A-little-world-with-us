@@ -4,6 +4,7 @@ import { useId, useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Lock, X } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { supabase } from '@/lib/supabase'
 
 export default function PINLockWidget({
   modalBlocked,
@@ -20,6 +21,7 @@ export default function PINLockWidget({
   const [pin, setPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
   const [error, setError] = useState('')
+  const [recoveryMode, setRecoveryMode] = useState(false)
   const { t } = useLanguage()
   const pinInputId = useId()
   const confirmPinInputId = useId()
@@ -30,6 +32,7 @@ export default function PINLockWidget({
     setPin('')
     setConfirmPin('')
     setError('')
+    setRecoveryMode(false)
     onModalClose()
   }
 
@@ -51,6 +54,19 @@ export default function PINLockWidget({
     void loadStatus()
   }, [t])
 
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== 'PASSWORD_RECOVERY') return
+      setRecoveryMode(true)
+      setError('')
+      setShowModal(true)
+      onModalOpen()
+    })
+    return () => subscription.unsubscribe()
+  }, [onModalOpen])
+
   const openModal = () => {
     setError('')
     setShowModal(true)
@@ -71,7 +87,11 @@ export default function PINLockWidget({
       const response = await fetch('/api/auth/pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'hash', pin, currentPin: hasPin ? currentPin : undefined }),
+        body: JSON.stringify({
+          action: recoveryMode ? 'hash-recovery' : 'hash',
+          pin,
+          currentPin: !recoveryMode && hasPin ? currentPin : undefined,
+        }),
       })
       const result = await response.json() as { error?: string }
       if (!response.ok) {
@@ -82,6 +102,22 @@ export default function PINLockWidget({
       closeModal()
     } catch (error_) {
       setError(error_ instanceof Error ? error_.message : 'Failed to save PIN')
+    }
+  }
+
+  const handleRequestRecovery = async () => {
+    setError('')
+    try {
+      const response = await fetch('/api/auth/pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'request-reset' }),
+      })
+      const result = await response.json() as { error?: string }
+      if (!response.ok) throw new Error(result.error || t('Settings.pinRecoverySendError'))
+      setError(t('Settings.pinRecoverySent'))
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : t('Settings.pinRecoverySendError'))
     }
   }
 
@@ -129,7 +165,7 @@ export default function PINLockWidget({
           <div>
             <p className="text-xs uppercase tracking-[0.18em] text-text-2">{t('Settings.privateProtection')}</p>
             <h3 id="pin-lock-title" className="mt-1 text-lg font-semibold text-text-1">
-              {hasPin ? t('Settings.changePIN') : t('Settings.setPIN')}
+              {recoveryMode ? t('Settings.resetPIN') : hasPin ? t('Settings.changePIN') : t('Settings.setPIN')}
             </h3>
           </div>
           <button type="button" onClick={closeModal} className="min-h-11 min-w-11 rounded-full p-2 text-text-2 transition hover:bg-soft-tint hover:text-text-1" aria-label={t('Settings.closePINSetup')}>
@@ -138,7 +174,7 @@ export default function PINLockWidget({
         </div>
 
         <div className="space-y-4">
-          {hasPin ? (
+          {hasPin && !recoveryMode ? (
             <div>
               <label htmlFor="current-pin" className="text-sm font-medium text-text-1">{t('Settings.currentPIN')} *</label>
               <input
@@ -157,7 +193,7 @@ export default function PINLockWidget({
 
           <div>
             <label htmlFor={pinInputId} className="text-sm font-medium text-text-1">
-              {hasPin ? t('Settings.newPIN') : t('Settings.pin')} ({t('Settings.pinDigits')}) *
+              {recoveryMode ? t('Settings.pin') : hasPin ? t('Settings.newPIN') : t('Settings.pin')} ({t('Settings.pinDigits')}) *
             </label>
             <input
               id={pinInputId}
@@ -197,10 +233,10 @@ export default function PINLockWidget({
           <button
             type="button"
             onClick={() => void handleSetPIN()}
-            disabled={!/^\d{4,6}$/.test(pin) || pin !== confirmPin || (hasPin && !/^\d{4,6}$/.test(currentPin))}
+            disabled={!/^\d{4,6}$/.test(pin) || pin !== confirmPin || (!recoveryMode && hasPin && !/^\d{4,6}$/.test(currentPin))}
             className="w-full rounded-pill bg-accent-1 px-4 py-3 text-sm font-semibold text-white font-semibold shadow-sm shadow-sm transition hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {hasPin ? t('Settings.changePIN') : t('Settings.setPIN')}
+            {recoveryMode ? t('Settings.resetPIN') : hasPin ? t('Settings.changePIN') : t('Settings.setPIN')}
           </button>
         </div>
       </div>
@@ -236,6 +272,13 @@ export default function PINLockWidget({
               Remove PIN
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => void handleRequestRecovery()}
+            className="w-full rounded-pill border border-accent-1/30 bg-soft-tint px-3 py-2 text-sm text-text-1 transition hover:bg-soft-tint/80"
+          >
+            {t('Settings.forgotPIN')}
+          </button>
         </div>
       ) : (
         <div className="space-y-3">

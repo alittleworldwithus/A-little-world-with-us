@@ -17,30 +17,20 @@ jobs:
   periodic-crons:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Periodic Background Crons
+      - name: Verify Live App Health
         env:
           APP_URL: ${{ secrets.CRON_APP_URL || 'https://a-little-world-with-us.vercel.app' }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          if [ -z "$CRON_SECRET" ]; then
-            echo "::error ::CRON_SECRET is not configured in repository secrets."
-            exit 1
-          fi
-
-          endpoints=("check-battery" "check-geofence" "check-missed-checkin")
-          failed=0
-
-          for ep in "${endpoints[@]}"; do
-            echo "Triggering /api/cron/$ep..."
-            status=$(curl -s -o /dev/null -w "%{http_code}" -X GET "$APP_URL/api/cron/$ep" \
-              -H "Authorization: Bearer $CRON_SECRET")
-            echo "/api/cron/$ep finished with HTTP status: $status"
-            if [ "$status" -ne 200 ] && [ "$status" -ne 204 ]; then
-              echo "::error ::Endpoint /api/cron/$ep returned non-200 status: $status"
-              failed=1
-            fi
-          done
-
-          if [ "$failed" -ne 0 ]; then
+          # check-battery, check-geofence, check-missed-checkin, and reveal-surprises
+          # are executed directly by Supabase pg_cron using distinct per-job Vault secrets
+          # (see apps/web-platform/backend/supabase/bootstrap/59_secure_location_battery_checkin_cron.sql).
+          # Keep this workflow focused on external liveness verification against /api/health.
+          echo "Checking $APP_URL/api/health..."
+          body=$(curl -sS -w "\n%{http_code}" "$APP_URL/api/health")
+          status=$(echo "$body" | tail -n1)
+          echo "Health response HTTP status: $status"
+          echo "$body" | sed '$d'
+          if [ "$status" -ne 200 ]; then
+            echo "::error ::Health check failed with HTTP status: $status"
             exit 1
           fi

@@ -267,6 +267,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
         const resolvedCoupleId = couple?.id ?? invite?.couple_id ?? null
         if (!resolvedCoupleId || !isMounted) return
         setCoupleId(resolvedCoupleId)
+        setLoadingCouple(false)
         if (partner) {
           setPartnerProfile({
             full_name: partner.full_name,
@@ -478,6 +479,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
       } else {
         void supabase.removeChannel(channel)
       }
+      // Settle loading state as soon as couple resolution finishes (do not block chat UI on media/pin decryption).
       } finally {
         if (isMounted) setLoadingCouple(false)
       }

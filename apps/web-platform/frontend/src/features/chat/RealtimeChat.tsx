@@ -185,6 +185,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [input, setInput] = useState('')
   const [coupleId, setCoupleId] = useState<string | null>(null)
+  const [loadingCouple, setLoadingCouple] = useState(true)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [userProfile, setUserProfile] = useState<{ full_name: string | null; avatar_url: string | null } | null>(null)
   const [partnerProfile, setPartnerProfile] = useState<{ full_name: string | null; avatar_url: string | null } | null>(null)
@@ -250,72 +251,75 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
     let isMounted = true
 
     const initChat = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      setCurrentUserId(user.id)
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user || !isMounted) return
+        setCurrentUserId(user.id)
 
-      const { data: myProfile } = await supabase
-        .from('profiles')
-        .select('full_name,avatar_url')
-        .eq('id', user.id)
-        .maybeSingle()
-      if (myProfile) setUserProfile(myProfile)
+        const { data: myProfile } = await supabase
+          .from('profiles')
+          .select('full_name,avatar_url')
+          .eq('id', user.id)
+          .maybeSingle()
+        if (myProfile && isMounted) setUserProfile(myProfile)
 
-      const { couple, partner } = await getCoupleStatus()
-      if (!couple) return
-      setCoupleId(couple.id)
-      if (partner) {
-        setPartnerProfile({
-          full_name: partner.full_name,
-          avatar_url: partner.avatar_url ?? null,
-        })
-      }
+        const { couple, invite, partner } = await getCoupleStatus()
+        const resolvedCoupleId = couple?.id ?? invite?.couple_id ?? null
+        if (!resolvedCoupleId || !isMounted) return
+        setCoupleId(resolvedCoupleId)
+        if (partner) {
+          setPartnerProfile({
+            full_name: partner.full_name,
+            avatar_url: partner.avatar_url ?? null,
+          })
+        }
 
-      // Load AI Context
-      const { data: contextRows, count } = await supabase
-        .from('ai_context_memory')
-        .select('id,category,sender_role,matched_keywords', { count: 'exact' })
-        .eq('user_id', user.id)
-        .is('processed_at', null)
-        .gte('expires_at', new Date().toISOString())
-      setContextCount(count ?? 0)
-      setContexts((contextRows ?? []).filter(isAIContext))
+        // Load AI Context
+        const { data: contextRows, count } = await supabase
+          .from('ai_context_memory')
+          .select('id,category,sender_role,matched_keywords', { count: 'exact' })
+          .eq('user_id', user.id)
+          .is('processed_at', null)
+          .gte('expires_at', new Date().toISOString())
+        if (!isMounted) return
+        setContextCount(count ?? 0)
+        setContexts((contextRows ?? []).filter(isAIContext))
 
-      // Load Initial Messages
-      const { data: loadedMessages } = await supabase
-        .from('messages')
-        .select('*')
-        .eq('couple_id', couple.id)
-        .order('created_at', { ascending: false })
-        .limit(50)
+        // Load Initial Messages
+        const { data: loadedMessages } = await supabase
+          .from('messages')
+          .select('*')
+          .eq('couple_id', resolvedCoupleId)
+          .order('created_at', { ascending: false })
+          .limit(50)
 
-      const chatKey = await deriveChatKey(couple.id)
-      const initialMessages = (loadedMessages ?? []).filter(isChatMessage)
-      const decryptedMessages = await Promise.all(
-        initialMessages.map(async (msg) => {
-          let mediaUrl = msg.media_url
-          try {
-            if (msg.media_storage_provider === 'google_drive' && msg.media_storage_file_id) {
-              mediaUrl = '/api/drive/file?fileId=' + encodeURIComponent(msg.media_storage_file_id) + '&download=1'
-            } else if (msg.media_storage_provider === 'backblaze_b2' && msg.media_storage_path) {
-              mediaUrl = await resolveB2ChatMediaUrl(couple.id, msg.media_storage_path, msg.media_mime_type || 'application/octet-stream')
-            } else if (isExternalUrl(msg.media_url)) {
-              if (msg.message_type === 'voice') {
-                mediaUrl = await resolveChatMediaUrl(msg.media_url, 'voice')
-              } else if (msg.message_type === 'photo') {
-                mediaUrl = await resolveChatMediaUrl(msg.media_url, 'photo')
-              }
-            } else if (msg.media_url) {
-              const mimeType = msg.media_mime_type || (msg.message_type === 'voice' ? 'audio/m4a' : msg.message_type === 'file' ? 'application/pdf' : 'image/jpeg')
-              const bucket = msg.message_type === 'voice' ? 'voice_messages' : msg.message_type === 'file' ? 'chat_files' : 'chat_photos'
-              mediaUrl = await getCachedDecryptedUrl(couple.id, bucket, msg.media_url, mimeType)
+        const chatKey = await deriveChatKey(resolvedCoupleId)
+        const initialMessages = (loadedMessages ?? []).filter(isChatMessage)
+        const decryptedMessages = await Promise.all(
+          initialMessages.map(async (msg) => {
+            let mediaUrl = msg.media_url
+            try {
+              if (msg.media_storage_provider === 'google_drive' && msg.media_storage_file_id) {
+                mediaUrl = '/api/drive/file?fileId=' + encodeURIComponent(msg.media_storage_file_id) + '&download=1'
+              } else if (msg.media_storage_provider === 'backblaze_b2' && msg.media_storage_path) {
+                mediaUrl = await resolveB2ChatMediaUrl(resolvedCoupleId, msg.media_storage_path, msg.media_mime_type || 'application/octet-stream')
+              } else if (isExternalUrl(msg.media_url)) {
+                if (msg.message_type === 'voice') {
+                  mediaUrl = await resolveChatMediaUrl(msg.media_url, 'voice')
+                } else if (msg.message_type === 'photo') {
+                  mediaUrl = await resolveChatMediaUrl(msg.media_url, 'photo')
+                }
+              } else if (msg.media_url) {
+                const mimeType = msg.media_mime_type || (msg.message_type === 'voice' ? 'audio/m4a' : msg.message_type === 'file' ? 'application/pdf' : 'image/jpeg')
+                const bucket = msg.message_type === 'voice' ? 'voice_messages' : msg.message_type === 'file' ? 'chat_files' : 'chat_photos'
+              mediaUrl = await getCachedDecryptedUrl(resolvedCoupleId, bucket, msg.media_url, mimeType)
             }
           } catch {
             mediaUrl = null
           }
           if (msg.encrypted && msg.content) {
             try {
-              const decrypted = await decryptMessage(msg.content, chatKey, couple.id)
+              const decrypted = await decryptMessage(msg.content, chatKey, resolvedCoupleId)
               return { ...msg, content: decrypted, media_url: mediaUrl }
             } catch {
               return { ...msg, media_url: mediaUrl }
@@ -337,7 +341,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
         const { data: pinnedRow } = await supabase
           .from('chat_pinned_messages')
           .select('message_id')
-          .eq('couple_id', couple.id)
+          .eq('couple_id', resolvedCoupleId)
           .order('pinned_at', { ascending: false })
           .limit(1)
           .maybeSingle()
@@ -351,7 +355,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
             if (singleMsg && isChatMessage(singleMsg)) {
               if (singleMsg.encrypted && singleMsg.content) {
                 try {
-                  const decrypted = await decryptMessage(singleMsg.content, chatKey, couple.id)
+                  const decrypted = await decryptMessage(singleMsg.content, chatKey, resolvedCoupleId)
                   setPinnedMessage({ ...singleMsg, content: decrypted })
                 } catch {
                   setPinnedMessage(singleMsg)
@@ -362,7 +366,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
             }
           }
         } else {
-          const localPinned = localStorage.getItem(`couple_pinned_${couple.id}`)
+          const localPinned = localStorage.getItem(`couple_pinned_${resolvedCoupleId}`)
           if (localPinned) {
             try {
               setPinnedMessage(JSON.parse(localPinned))
@@ -370,7 +374,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
           }
         }
       } catch {
-        const localPinned = localStorage.getItem(`couple_pinned_${couple.id}`)
+        const localPinned = localStorage.getItem(`couple_pinned_${resolvedCoupleId}`)
         if (localPinned) {
           try {
             setPinnedMessage(JSON.parse(localPinned))
@@ -398,14 +402,14 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
 
       // Setup Realtime Channel (No infinite loop, proper cleanup)
       const channel = supabase
-        .channel(`chat-${couple.id}`)
+        .channel(`chat-${resolvedCoupleId}`)
         .on('broadcast', { event: 'pinned_message_updated' }, (eventPayload) => {
           const pMsg = eventPayload.payload?.message as Message | null | undefined
           setPinnedMessage(pMsg ?? null)
         })
         .on(
           'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'messages', filter: `couple_id=eq.${couple.id}` },
+          { event: 'INSERT', schema: 'public', table: 'messages', filter: `couple_id=eq.${resolvedCoupleId}` },
           async (payload) => {
             if (!isChatMessage(payload.new)) return
             const rawMessage = payload.new
@@ -420,7 +424,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
               } else if (rawMessage.media_url) {
                 const mimeType = rawMessage.media_mime_type || (rawMessage.message_type === 'voice' ? 'audio/m4a' : 'image/jpeg')
                 const bucket = rawMessage.message_type === 'voice' ? 'voice_messages' : 'chat_photos'
-                mediaUrl = await getCachedDecryptedUrl(couple.id, bucket, rawMessage.media_url, mimeType)
+                mediaUrl = await getCachedDecryptedUrl(resolvedCoupleId, bucket, rawMessage.media_url, mimeType)
               }
             } catch {
               mediaUrl = null
@@ -429,7 +433,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
 
             if (newMessage.encrypted && newMessage.content) {
               try {
-                const decrypted = await decryptMessage(newMessage.content, chatKey, couple.id)
+                const decrypted = await decryptMessage(newMessage.content, chatKey, resolvedCoupleId)
                 setMessages((prev) => prev.some((message) => message.id === newMessage.id)
                   ? prev.map((message) => message.id === newMessage.id ? { ...message, ...newMessage, content: decrypted } : message)
                   : [...prev, { ...newMessage, content: decrypted }])
@@ -444,7 +448,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
         )
         .on(
           'postgres_changes',
-          { event: 'UPDATE', schema: 'public', table: 'messages', filter: `couple_id=eq.${couple.id}` },
+          { event: 'UPDATE', schema: 'public', table: 'messages', filter: `couple_id=eq.${resolvedCoupleId}` },
           async (payload) => {
             if (!isChatMessage(payload.new)) return
             const rawMessage = payload.new
@@ -459,7 +463,7 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
               } else if (rawMessage.media_url) {
                 const mimeType = rawMessage.media_mime_type || (rawMessage.message_type === 'voice' ? 'audio/m4a' : 'image/jpeg')
                 const bucket = rawMessage.message_type === 'voice' ? 'voice_messages' : 'chat_photos'
-                mediaUrl = await getCachedDecryptedUrl(couple.id, bucket, rawMessage.media_url, mimeType)
+                mediaUrl = await getCachedDecryptedUrl(resolvedCoupleId, bucket, rawMessage.media_url, mimeType)
               }
             } catch {
               mediaUrl = null
@@ -473,6 +477,9 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
         channelRef.current = channel
       } else {
         void supabase.removeChannel(channel)
+      }
+      } finally {
+        if (isMounted) setLoadingCouple(false)
       }
     }
 
@@ -883,6 +890,14 @@ export default function RealtimeChat({ className }: RealtimeChatProps = {}) {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
+
+  if (loadingCouple) {
+    return (
+      <div className={`flex ${className ?? 'h-[min(680px,calc(100dvh-10rem))]'} min-h-[420px] items-center justify-center glass-card p-6`}>
+        <p className="text-sm text-text-2 animate-pulse">Loading your chat…</p>
+      </div>
+    )
+  }
 
   if (!coupleId) {
     return (

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Clock3, Plus, Sparkles } from 'lucide-react'
+import { Clock3, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { AnimatedIcon } from '@/components/ui/animated-icon'
 import { registerBrowserPushSubscription } from '@/lib/notifications'
 import { getCoupleStatus } from '@/lib/couples'
@@ -104,6 +104,23 @@ export default function RemindersPage() {
       return
     }
     if (coupleId) await loadReminders(coupleId)
+  }
+
+  const handleDelete = async (reminder: Reminder) => {
+    setErrorMessage(null)
+    const { error } = await supabase
+      .from('reminders')
+      .delete()
+      .eq('id', reminder.id)
+    if (error) {
+      setErrorMessage(
+        isMm
+          ? 'သတိပေးချက်ကို မဖျက်နိုင်ပါ။ ထပ်ကြိုးစားပါ။'
+          : 'Could not delete reminder. Please try again.'
+      )
+      return
+    }
+    setReminders((current) => current.filter((item) => item.id !== reminder.id))
   }
 
   const enableNotifications = async () => {
@@ -286,21 +303,31 @@ export default function RemindersPage() {
                     <p className="text-lg font-semibold text-text-1">{reminder.title}</p>
                     <p className="mt-1 text-sm text-text-2">{reminder.message}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleToggle(reminder)}
-                    className={`rounded-pill px-3 py-1 text-xs font-medium transition ${
-                      reminder.enabled ? 'bg-success/15 text-success' : 'bg-soft-tint text-text-2'
-                    }`}
-                  >
-                    {reminder.enabled
-                      ? isMm
-                        ? 'ဖွင့်ထားသည်'
-                        : 'Active'
-                      : isMm
-                        ? 'ပိတ်ထားသည်'
-                        : 'Paused'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggle(reminder)}
+                      className={`rounded-pill px-3 py-1 text-xs font-medium transition ${
+                        reminder.enabled ? 'bg-success/15 text-success' : 'bg-soft-tint text-text-2'
+                      }`}
+                    >
+                      {reminder.enabled
+                        ? isMm
+                          ? 'ဖွင့်ထားသည်'
+                          : 'Active'
+                        : isMm
+                          ? 'ပိတ်ထားသည်'
+                          : 'Paused'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(reminder)}
+                      aria-label={isMm ? 'သတိပေးချက် ဖျက်ရန်' : 'Delete reminder'}
+                      className="rounded-pill p-1.5 text-text-2 transition hover:bg-error/10 hover:text-error"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-4 flex items-center gap-2 text-sm text-text-2">

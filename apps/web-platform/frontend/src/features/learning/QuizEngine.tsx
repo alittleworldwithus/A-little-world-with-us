@@ -82,26 +82,30 @@ export function QuizEngine({
   }
 
   const question = questions[index]
+  const isUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+
   const answer = async (userAnswer: string) => {
     if (checking) return
     setChecking(true)
     const correct = userAnswer.trim().toLocaleLowerCase() === question.vocab.english.trim().toLocaleLowerCase() || userAnswer.trim() === question.vocab.korean.trim()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      try {
-        const existing = (await supabase.from('korean_progress').select('*').eq('user_id', user.id).eq('vocab_id', question.vocab.id).maybeSingle()).data as { mastery_level?: number; times_correct?: number; times_wrong?: number } | null
-        const mastery = Math.max(0, Math.min(5, (existing?.mastery_level ?? 0) + (correct ? 1 : -1))) as KoreanProgress['masteryLevel']
-        const next = new Date()
-        next.setDate(next.getDate() + reviewDelayDays(mastery))
-        await upsertProgress(user.id, question.vocab.id, {
-          masteryLevel: mastery,
-          timesCorrect: (existing?.times_correct ?? 0) + (correct ? 1 : 0),
-          timesWrong: (existing?.times_wrong ?? 0) + (correct ? 0 : 1),
-          lastReviewedAt: new Date().toISOString(),
-          nextReviewAt: next.toISOString(),
-        })
-      } catch {
-        // Quiz scoring remains available while the optional migration is unavailable.
+    if (isUuid(question.vocab.id)) {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        try {
+          const existing = (await supabase.from('korean_progress').select('*').eq('user_id', user.id).eq('vocab_id', question.vocab.id).maybeSingle()).data as { mastery_level?: number; times_correct?: number; times_wrong?: number } | null
+          const mastery = Math.max(0, Math.min(5, (existing?.mastery_level ?? 0) + (correct ? 1 : -1))) as KoreanProgress['masteryLevel']
+          const next = new Date()
+          next.setDate(next.getDate() + reviewDelayDays(mastery))
+          await upsertProgress(user.id, question.vocab.id, {
+            masteryLevel: mastery,
+            timesCorrect: (existing?.times_correct ?? 0) + (correct ? 1 : 0),
+            timesWrong: (existing?.times_wrong ?? 0) + (correct ? 0 : 1),
+            lastReviewedAt: new Date().toISOString(),
+            nextReviewAt: next.toISOString(),
+          })
+        } catch {
+          // Quiz scoring remains available while the optional migration is unavailable.
+        }
       }
     }
     if (correct) setScore((current) => current + 1)

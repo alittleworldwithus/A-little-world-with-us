@@ -4,13 +4,19 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
+  const supabaseAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
   const isSupabaseConfigured = Boolean(supabaseUrl);
   let supabaseReachable = false;
 
   if (isSupabaseConfigured) {
     try {
+      const headers: Record<string, string> = {};
+      if (supabaseAnonKey) {
+        headers.apikey = supabaseAnonKey;
+      }
       const response = await fetch(`${supabaseUrl}/auth/v1/health`, {
         method: 'GET',
+        headers,
         cache: 'no-store',
         signal: AbortSignal.timeout(3000),
       });

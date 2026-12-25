@@ -10,7 +10,7 @@ export function Card({ className='', children }: { className?: string; children:
 
 export function Button({ variant='primary', className='', children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary'|'secondary'|'ghost' }) {
   const base = variant === 'primary' ? 'ui-button-primary' : variant === 'secondary' ? 'ui-button-secondary' : 'rounded-full text-text-1 hover:bg-accent-1/10'
-  return <button {...props} className={`inline-flex min-h-10 items-center justify-center gap-2 px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-1/40 disabled:cursor-not-allowed disabled:opacity-50 ${base} ${className}`.trim()} />
+  return <button {...props} className={`inline-flex min-h-10 items-center justify-center gap-2 px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-1/40 disabled:cursor-not-allowed disabled:opacity-50 ${base} ${className}`.trim()}>{children}</button>
 }
 
 export function Input({ className='', ...props }: InputHTMLAttributes<HTMLInputElement>) {

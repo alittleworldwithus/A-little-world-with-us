@@ -11,7 +11,10 @@ export async function GET(request: Request) {
   if (!clientId || !redirectUri) return NextResponse.json({ error: 'Google Drive OAuth is not configured yet.' }, { status: 503 })
   try {
     const requestOrigin = new URL(request.url).origin
-    const allowedOrigin = requestOrigin === 'https://a-little-world-with-us.vercel.app' || requestOrigin === 'http://localhost:3000'
+    const allowedOrigin =
+      requestOrigin === 'https://a-little-world-with-us.vercel.app' ||
+      requestOrigin === 'http://localhost:3000' ||
+      requestOrigin === 'http://localhost:3005'
     if (!allowedOrigin) {
       return NextResponse.json({ error: 'Google Drive connection must be started from the production web app.' }, { status: 400 })
     }

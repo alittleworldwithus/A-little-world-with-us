@@ -55,7 +55,9 @@ export async function getCoupleStatus(): Promise<CoupleStatusResult> {
     .select('*, couples(*)')
     .or(`inviter_id.eq.${user.id},accepted_by.eq.${user.id}`)
     .eq('status', 'accepted')
-    .single()
+    .order('accepted_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
   if (acceptedLink) {
     // Get partner info
@@ -64,7 +66,7 @@ export async function getCoupleStatus(): Promise<CoupleStatusResult> {
       .from('profiles')
       .select('*')
       .eq('id', partnerId)
-      .single()
+      .maybeSingle()
 
     return {
       status: 'accepted',
@@ -80,14 +82,16 @@ export async function getCoupleStatus(): Promise<CoupleStatusResult> {
     .select('*')
     .eq('accepted_by', user.id)
     .eq('status', 'pending')
-    .single()
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
   if (pendingInvite) {
     const { data: inviter } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', pendingInvite.inviter_id)
-      .single()
+      .maybeSingle()
 
     return {
       status: 'pending',
@@ -103,7 +107,9 @@ export async function getCoupleStatus(): Promise<CoupleStatusResult> {
     .select('*')
     .eq('inviter_id', user.id)
     .eq('status', 'pending')
-    .single()
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
   if (sentInvite) {
     return {

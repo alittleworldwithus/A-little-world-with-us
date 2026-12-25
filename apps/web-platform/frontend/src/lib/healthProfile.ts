@@ -51,7 +51,7 @@ export async function getHealthProfile(): Promise<HealthProfile | null> {
     .from('health_profiles')
     .select('*')
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
 
   if (error) {
     return null
@@ -142,7 +142,9 @@ export async function getPartnerHealthProfile(): Promise<HealthProfile | null> {
     .select('*')
     .or(`inviter_id.eq.${user.id},accepted_by.eq.${user.id}`)
     .eq('status', 'accepted')
-    .single()
+    .order('accepted_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
   if (!link) {
     return null
@@ -154,7 +156,7 @@ export async function getPartnerHealthProfile(): Promise<HealthProfile | null> {
     .from('health_profiles')
     .select('*')
     .eq('user_id', partnerId)
-    .single()
+    .maybeSingle()
 
   if (error) {
     return null

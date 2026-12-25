@@ -1,12 +1,20 @@
 'use client'
 import { Hand, MessageCircle, X } from 'lucide-react'
+import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 
+const HIDDEN_ROUTES = ['/login', '/signup', '/forgot-password', '/reset-password']
+
 export default function AIChatWidget() {
+  const pathname = usePathname()
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState<{ role: string; content: string }[]>([])
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+
+  if (pathname && HIDDEN_ROUTES.some(route => pathname === route || pathname.startsWith(`${route}/`))) {
+    return null
+  }
 
   const sendMessage = async () => {
     if (!input.trim() || isLoading) return
@@ -40,7 +48,7 @@ export default function AIChatWidget() {
       {/* Chat Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] z-50 rounded-full bg-accent-1 min-h-[48px] min-w-[48px] p-3 text-white font-semibold shadow-lg transition hover:opacity-90 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-accent-1/50"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] z-50 rounded-full bg-accent-1 min-h-[48px] min-w-[48px] p-3 text-white font-semibold shadow-lg transition hover:opacity-90 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-accent-1/50"
         aria-label="Open AI assistant"
       >
         <MessageCircle className="h-5 w-5" />
@@ -48,7 +56,7 @@ export default function AIChatWidget() {
 
       {/* Chat Window */}
       {isOpen && (
-        <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] w-80 max-w-[calc(100vw-2rem)] bg-card rounded-btn shadow-xl z-50 overflow-hidden border border-accent-1/20">
+        <div className="fixed bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))] md:bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] w-80 max-w-[calc(100vw-2rem)] bg-card rounded-btn shadow-xl z-50 overflow-hidden border border-accent-1/20">
           {/* Header */}
           <div className="bg-accent-1 text-white font-semibold shadow-sm p-4 flex items-center justify-between">
             <div>
@@ -101,12 +109,12 @@ export default function AIChatWidget() {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
                 placeholder="Ask anything or type မှတ်ထား: / /teach ..."
-                className="flex-1 px-3 py-2 rounded-lg border border-accent-1/20 bg-card text-text-1 placeholder:text-text-2"
+                className="min-w-0 flex-1 px-3 py-2 rounded-lg border border-accent-1/20 bg-card text-text-1 placeholder:text-text-2"
               />
               <button
                 onClick={sendMessage}
                 disabled={isLoading}
-                className="bg-accent-1 text-white font-semibold shadow-sm px-4 py-2 rounded-lg font-medium disabled:opacity-50 hover:opacity-90 transition"
+                className="shrink-0 bg-accent-1 text-white font-semibold shadow-sm px-4 py-2 rounded-lg disabled:opacity-50 hover:opacity-90 transition"
               >
                 Send
               </button>

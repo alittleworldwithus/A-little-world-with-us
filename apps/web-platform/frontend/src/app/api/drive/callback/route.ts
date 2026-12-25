@@ -9,7 +9,7 @@ function safeReturnOrigin(origin: string | undefined, fallback: string) {
     const parsed = new URL(origin)
     const allowedPreview = /^a-little-world-with-[a-z0-9-]+-thuwon416-web\.vercel\.app$/.test(parsed.hostname)
     const allowedProduction = parsed.origin === 'https://a-little-world-with-us.vercel.app'
-    const allowedLocal = parsed.hostname === 'localhost' && parsed.port === '3000'
+    const allowedLocal = parsed.hostname === 'localhost' && (parsed.port === '3000' || parsed.port === '3005')
     if (allowedProduction || allowedPreview || allowedLocal) return parsed.origin
   } catch {
     // Ignore malformed return origins.

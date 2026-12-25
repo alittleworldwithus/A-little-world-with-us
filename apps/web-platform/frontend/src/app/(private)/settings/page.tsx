@@ -70,7 +70,11 @@ export default function SettingsPage() {
   const [driveLoading, setDriveLoading] = useState(true)
   const [driveDisconnecting, setDriveDisconnecting] = useState(false)
   useEffect(() => {
-    setDriveCanConnect(window.location.origin === 'https://a-little-world-with-us.vercel.app' || window.location.origin === 'http://localhost:3000')
+    setDriveCanConnect(
+      window.location.origin === 'https://a-little-world-with-us.vercel.app' ||
+      window.location.origin === 'http://localhost:3000' ||
+      window.location.origin === 'http://localhost:3005'
+    )
     void fetch('/api/drive/status', { cache: 'no-store' }).then(async (response) => {
       const body = await response.json() as { connected?: boolean; requiresReauthorization?: boolean }
       setDriveConnected(Boolean(body.connected))

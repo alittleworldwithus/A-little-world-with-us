@@ -4,29 +4,21 @@ import { useState, useEffect, useCallback, useId } from 'react'
 import { createPortal } from 'react-dom'
 import { Bell, X, Calendar } from 'lucide-react'
 import { AnimatedIcon } from '@/components/ui/animated-icon'
-import { insertRow, readUserRows, deleteRow, getCurrentUserId, type Reminder } from '@/lib/supabase'
+import { getCoupleStatus } from '@/lib/couples'
+import { supabase, getCurrentUserId } from '@/lib/supabase'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useLanguage } from '@/contexts/LanguageContext'
 
-type DisplayReminder = Pick<
-  Reminder,
-  'id' | 'title' | 'description' | 'reminder_date' | 'reminder_type' | 'repeat_interval'
->
+type DisplayReminder = {
+  id: string
+  title: string
+  message: string | null
+  scheduled_at: string | null
+  repeat: string
+}
 
-const REMINDER_TYPES: DisplayReminder['reminder_type'][] = [
-  'custom',
-  'anniversary',
-  'birthday',
-  'cycle',
-  'medication',
-]
-const REPEAT_INTERVALS: Exclude<DisplayReminder['repeat_interval'], null | undefined>[] = [
-  'once',
-  'daily',
-  'weekly',
-  'monthly',
-  'yearly',
-]
+const REPEAT_INTERVALS = ['none', 'daily', 'weekly', 'monthly', 'yearly'] as const
+type RepeatInterval = (typeof REPEAT_INTERVALS)[number]
 
 export default function RemindersWidget({
   modalBlocked,
@@ -44,8 +36,7 @@ export default function RemindersWidget({
   const [newTitle, setNewTitle] = useState('')
   const [newDescription, setNewDescription] = useState('')
   const [newDate, setNewDate] = useState('')
-  const [newType, setNewType] = useState<'custom' | 'anniversary' | 'birthday' | 'cycle' | 'medication'>('custom')
-  const [newRepeat, setNewRepeat] = useState<'once' | 'daily' | 'weekly' | 'monthly' | 'yearly'>('once')
+  const [newRepeat, setNewRepeat] = useState<RepeatInterval>('none')
 
   const closeModal = () => {
     setShowAddModal(false)
@@ -53,11 +44,22 @@ export default function RemindersWidget({
   }
 
   const loadReminders = useCallback(async (): Promise<void> => {
-    const data = await readUserRows<DisplayReminder>('reminders', '*', {
-      column: 'reminder_date',
-      ascending: true,
-    })
-    setReminders(data)
+    const coupleStatus = await getCoupleStatus()
+    const coupleId = coupleStatus.status === 'accepted' ? coupleStatus.couple?.id ?? null : null
+    if (!coupleId) {
+      setReminders([])
+      return
+    }
+    const { data, error } = await supabase
+      .from('reminders')
+      .select('id,title,message,scheduled_at,repeat')
+      .eq('couple_id', coupleId)
+      .order('scheduled_at', { ascending: true })
+    if (error) {
+      setReminders([])
+      return
+    }
+    setReminders((data ?? []) as DisplayReminder[])
   }, [])
 
   useEffect(() => {
@@ -66,20 +68,24 @@ export default function RemindersWidget({
 
   const handleAdd = async (): Promise<void> => {
     if (!newTitle.trim() || !newDate) return
+    const [userId, coupleStatus] = await Promise.all([getCurrentUserId(), getCoupleStatus()])
+    const coupleId = coupleStatus.status === 'accepted' ? coupleStatus.couple?.id ?? null : null
+    if (!userId || !coupleId) return
 
-    await insertRow('reminders', {
+    await supabase.from('reminders').insert({
+      couple_id: coupleId,
+      user_id: userId,
       title: newTitle.trim(),
-      description: newDescription.trim() || null,
-      reminder_date: newDate,
-      reminder_type: newType,
-      repeat_interval: newRepeat,
+      message: newDescription.trim() || null,
+      scheduled_at: new Date(`${newDate}T09:00:00`).toISOString(),
+      repeat: newRepeat,
+      active: true,
     })
 
     setNewTitle('')
     setNewDescription('')
     setNewDate('')
-    setNewType('custom')
-    setNewRepeat('once')
+    setNewRepeat('none')
     closeModal()
     await loadReminders()
   }
@@ -87,7 +93,7 @@ export default function RemindersWidget({
   const handleDelete = async (id: string): Promise<void> => {
     const userId = await getCurrentUserId()
     if (!userId) return
-    await deleteRow('reminders', id, userId)
+    await supabase.from('reminders').delete().eq('id', id).eq('user_id', userId)
     await loadReminders()
   }
 
@@ -107,8 +113,7 @@ export default function RemindersWidget({
           <div><label htmlFor={`${fieldId}-title`} className="text-sm font-medium text-text-1">{t('Settings.titleRequired')}</label><input id={`${fieldId}-title`} type="text" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} className="mt-2 w-full rounded-xl border border-accent-1/20 bg-soft-tint px-3 py-3 text-sm text-text-1 outline-none focus:border-accent-1/50 focus:ring-2 focus:ring-accent-1/15" placeholder={t('Settings.anniversary')} autoFocus /></div>
           <div><label htmlFor={`${fieldId}-description`} className="text-sm font-medium text-text-1">{t('Settings.description')}</label><textarea id={`${fieldId}-description`} value={newDescription} onChange={(e) => setNewDescription(e.target.value)} className="mt-2 w-full rounded-xl border border-accent-1/20 bg-soft-tint px-3 py-3 text-sm text-text-1 outline-none focus:border-accent-1/50 focus:ring-2 focus:ring-accent-1/15" placeholder={t('Settings.additionalNotes')} rows={2} /></div>
           <div><label htmlFor={`${fieldId}-date`} className="text-sm font-medium text-text-1">{t('Settings.dateRequired')}</label><input id={`${fieldId}-date`} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="mt-2 w-full rounded-xl border border-accent-1/20 bg-soft-tint px-3 py-3 text-sm text-text-1 outline-none focus:border-accent-1/50 focus:ring-2 focus:ring-accent-1/15" /></div>
-          <div><label htmlFor={`${fieldId}-type`} className="text-sm font-medium text-text-1">{t('Settings.type')}</label><select id={`${fieldId}-type`} value={newType} onChange={(event) => { const value = REMINDER_TYPES.find((type) => type === event.target.value); if (value) setNewType(value) }} className="mt-2 w-full rounded-xl border border-accent-1/20 bg-soft-tint px-3 py-3 text-sm text-text-1 outline-none focus:border-accent-1/50 focus:ring-2 focus:ring-accent-1/15"><option value="custom">{t('Settings.custom')}</option><option value="anniversary">{t('Settings.anniversary')}</option><option value="birthday">{t('Settings.birthday')}</option><option value="cycle">{t('Settings.cycle')}</option><option value="medication">{t('Settings.medication')}</option></select></div>
-          <div><label htmlFor={`${fieldId}-repeat`} className="text-sm font-medium text-text-1">{t('Settings.repeat')}</label><select id={`${fieldId}-repeat`} value={newRepeat} onChange={(event) => { const value = REPEAT_INTERVALS.find((interval) => interval === event.target.value); if (value) setNewRepeat(value) }} className="mt-2 w-full rounded-xl border border-accent-1/20 bg-soft-tint px-3 py-3 text-sm text-text-1 outline-none focus:border-accent-1/50 focus:ring-2 focus:ring-accent-1/15"><option value="once">{t('Settings.once')}</option><option value="daily">{t('Settings.daily')}</option><option value="weekly">{t('Settings.weekly')}</option><option value="monthly">{t('Settings.monthly')}</option><option value="yearly">{t('Settings.yearly')}</option></select></div>
+          <div><label htmlFor={`${fieldId}-repeat`} className="text-sm font-medium text-text-1">{t('Settings.repeat')}</label><select id={`${fieldId}-repeat`} value={newRepeat} onChange={(event) => { const value = REPEAT_INTERVALS.find((interval) => interval === event.target.value); if (value) setNewRepeat(value) }} className="mt-2 w-full rounded-xl border border-accent-1/20 bg-soft-tint px-3 py-3 text-sm text-text-1 outline-none focus:border-accent-1/50 focus:ring-2 focus:ring-accent-1/15"><option value="none">{t('Settings.once')}</option><option value="daily">{t('Settings.daily')}</option><option value="weekly">{t('Settings.weekly')}</option><option value="monthly">{t('Settings.monthly')}</option><option value="yearly">{t('Settings.yearly')}</option></select></div>
           <button type="button" onClick={handleAdd} disabled={!newTitle.trim() || !newDate} className="w-full rounded-pill bg-accent-1 px-4 py-3 text-sm font-semibold text-white font-semibold shadow-sm shadow-sm transition hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50">{t('Settings.addReminder')}</button>
         </div>
       </div>
@@ -136,12 +141,12 @@ export default function RemindersWidget({
                 </p>
               </div>
               <p className="text-xs text-text-2 mt-1">
-                {reminder.reminder_date}
-                {reminder.repeat_interval && ` • ${reminder.repeat_interval}`}
+                {reminder.scheduled_at ? new Date(reminder.scheduled_at).toLocaleDateString() : ''}
+                {reminder.repeat && reminder.repeat !== 'none' ? ` • ${reminder.repeat}` : ''}
               </p>
-              {reminder.description && (
+              {reminder.message && (
                 <p className="text-xs text-text-2 mt-1">
-                  {reminder.description}
+                  {reminder.message}
                 </p>
               )}
             </div>

@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase'
 import { useTheme } from '@/features/auth/ThemeProvider'
 import { QuizEngine } from '@/features/learning/QuizEngine'
 import { FlashcardDeck } from '@/features/learning/FlashcardDeck'
+import { KoreanResourceLibrary } from '@/features/learning/KoreanResourceLibrary'
 import { isTTSSupported, speakKorean, stopSpeaking } from '@/lib/tts'
 
 const levels: KoreanLevel[] = [1, 2, 3, 4, 5, 6]
@@ -285,6 +286,8 @@ export default function LearningPage() {
           </div>
         )}
       </section>
+
+      <KoreanResourceLibrary />
 
       {flashcardLevel !== null && (
         <FlashcardDeck

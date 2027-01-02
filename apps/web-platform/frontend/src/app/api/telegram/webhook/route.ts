@@ -147,7 +147,7 @@ export async function POST(req: Request) {
       chatMatches: receivedChatId !== undefined && String(receivedChatId) === expectedChatId,
       topicMatches: receivedTopicId !== undefined && String(receivedTopicId) === expectedTopicId,
     })
-    return NextResponse.json({ error: 'Telegram update is outside the configured group topic.' }, { status: 403 })
+    return NextResponse.json({ ok: true, ignored: 'outside_configured_topic' }, { status: 200 })
   }
 
   const actorId = update.message?.from?.id ?? update.callback_query?.from?.id

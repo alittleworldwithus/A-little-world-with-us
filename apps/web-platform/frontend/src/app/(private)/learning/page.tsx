@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { BookOpen, Check, ChevronDown, ChevronUp, Languages, Volume2, X } from 'lucide-react'
+import { BookOpen, Check, ChevronDown, ChevronUp, Languages, Layers, Volume2, X } from 'lucide-react'
 import { KOREAN_LESSONS } from '@/data/korean-lessons'
 import { KOREAN_ADVANCED_LESSONS } from '@/data/korean-advanced'
 import { KOREAN_VOCAB } from '@/data/korean-vocab'
@@ -12,6 +12,7 @@ import { getProgress } from '@/services/korean'
 import { supabase } from '@/lib/supabase'
 import { useTheme } from '@/features/auth/ThemeProvider'
 import { QuizEngine } from '@/features/learning/QuizEngine'
+import { FlashcardDeck } from '@/features/learning/FlashcardDeck'
 import { isTTSSupported, speakKorean, stopSpeaking } from '@/lib/tts'
 
 const levels: KoreanLevel[] = [1, 2, 3, 4, 5, 6]
@@ -49,6 +50,7 @@ export default function LearningPage() {
   const [selectedVocab, setSelectedVocab] = useState<KoreanVocab | null>(null)
   const [progress, setProgress] = useState<KoreanProgress[]>([])
   const [quizLevel, setQuizLevel] = useState<KoreanLevel | null>(null)
+  const [flashcardLevel, setFlashcardLevel] = useState<KoreanLevel | null>(null)
   const [ttsSupported, setTtsSupported] = useState(false)
   const [speakingVocabId, setSpeakingVocabId] = useState<string | null>(null)
 
@@ -184,6 +186,14 @@ export default function LearningPage() {
               </span>
               <button
                 type="button"
+                onClick={() => setFlashcardLevel(selectedLevel)}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-accent-1/30 bg-card px-4 py-2 text-sm font-semibold text-accent-1 shadow-sm transition-all hover:bg-accent-1/10 active:scale-95"
+              >
+                <Layers size={16} aria-hidden="true" />
+                Flashcards
+              </button>
+              <button
+                type="button"
                 onClick={() => setQuizLevel(selectedLevel)}
                 className="min-h-11 rounded-pill bg-accent-1 px-5 py-2 text-sm font-semibold text-white font-semibold shadow-sm shadow-sm transition-all hover:bg-accent-1/90 active:scale-95"
               >
@@ -275,6 +285,14 @@ export default function LearningPage() {
           </div>
         )}
       </section>
+
+      {flashcardLevel !== null && (
+        <FlashcardDeck
+          level={flashcardLevel}
+          vocabList={allVocab.filter((item) => item.level === flashcardLevel)}
+          onClose={() => setFlashcardLevel(null)}
+        />
+      )}
 
       {quizLevel !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="korean-quiz-title">

@@ -266,13 +266,13 @@ export async function POST(req: Request) {
           '',
           '<i>Together is our favorite place to be. Have a gentle, beautiful day!</i>',
           '',
-          'Korean quiz is ready whenever you are.',
+          'Korean quiz & Anki SRS flashcards are ready whenever you are! Tap Open Learning below to review today’s due cards.',
         ].join('\n')
         await sendReply(briefing, {
           topicId,
           chatId,
           inlineKeyboard: [
-            [{ text: 'Open Couple Journal', url: `${APP_URL}/couple` }],
+            [{ text: 'Open Couple Journal', url: `${APP_URL}/couple` }, { text: 'Open Flashcards', url: `${APP_URL}/learning` }],
             [{ text: 'Play Korean Quiz', callback_data: 'world_start_quiz' }],
           ],
         })
